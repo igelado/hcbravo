@@ -27,6 +27,7 @@ class xplane_profile_editor {
     std::vector<XPLMDrawCall_t> draw_calls_;
 
     void prepare_font();
+    void release_gl_font();
     void render_native(const ImDrawData & data, int left, int top);
     void render_opengl(const ImDrawData & data, int left, int top);
 

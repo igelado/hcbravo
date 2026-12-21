@@ -13,8 +13,12 @@
 #endif
 #ifdef __APPLE__
 #include <OpenGL/gl.h>
+#include <OpenGL/OpenGL.h>
 #else
 #include <GL/gl.h>
+#ifndef _WIN32
+#include <GL/glx.h>
+#endif
 #endif
 #include <stdexcept>
 #include <type_traits>
@@ -29,6 +33,16 @@
 #include "logger.h"
 
 namespace {
+
+bool has_current_gl_context() noexcept {
+#ifdef _WIN32
+    return wglGetCurrentContext() != nullptr;
+#elif defined(__APPLE__)
+    return CGLGetCurrentContext() != nullptr;
+#else
+    return glXGetCurrentContext() != nullptr;
+#endif
+}
 
 class scoped_context {
     ImGuiContext * previous_ = ImGui::GetCurrentContext();
@@ -119,8 +133,23 @@ xplane_profile_editor::xplane_profile_editor(const std::filesystem::path & direc
 xplane_profile_editor::~xplane_profile_editor() {
     if(window_ != nullptr) XPLMDestroyWindow(window_);
     if(font_texture_) native_.destroy_texture(font_texture_);
-    if(gl_font_texture_) glDeleteTextures(1, &gl_font_texture_);
+    // Only delete GL resources if a context is current; teardown can run from
+    // XPluginDisable/XPluginStop outside any window draw callback.
+    if(gl_font_texture_ && has_current_gl_context()) {
+        glDeleteTextures(1, &gl_font_texture_);
+        gl_font_texture_ = 0;
+    }
     ImGui::DestroyContext(context_);
+}
+
+void xplane_profile_editor::release_gl_font() {
+    if(!gl_font_texture_) return;
+    if(has_current_gl_context()) glDeleteTextures(1, &gl_font_texture_);
+    gl_font_texture_ = 0;
+    if(context_) {
+        scoped_context context(context_);
+        ImGui::GetIO().Fonts->SetTexID(0);
+    }
 }
 
 void xplane_profile_editor::prepare_font() {
@@ -137,12 +166,15 @@ void xplane_profile_editor::prepare_font() {
     else {
         // GPU resources are created lazily from a window draw callback, where
         // X-Plane has made its OpenGL bridge context current.
+        int texture = 0;
+        XPLMGenerateTextureNumbers(&texture, 1);
+        if(texture <= 0) {
+            throw std::runtime_error("Could not create the OpenGL editor font texture.");
+        }
         XPLMSetGraphicsState(0, 1, 0, 0, 1, 0, 0);
         XPLMBindTexture2d(0, 0);
         glPushAttrib(GL_TEXTURE_BIT);
         glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);
-        int texture = 0;
-        XPLMGenerateTextureNumbers(&texture, 1);
         gl_font_texture_ = static_cast<GLuint>(texture);
         glBindTexture(GL_TEXTURE_2D, gl_font_texture_);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -158,11 +190,6 @@ void xplane_profile_editor::prepare_font() {
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
         glPopClientAttrib();
         glPopAttrib();
-        if(!gl_font_texture_) {
-            if(gl_font_texture_) glDeleteTextures(1, &gl_font_texture_);
-            gl_font_texture_ = 0;
-            throw std::runtime_error("Could not create the OpenGL editor font texture.");
-        }
         io.Fonts->SetTexID(static_cast<ImTextureID>(gl_font_texture_));
     }
 }
@@ -232,6 +259,7 @@ void xplane_profile_editor::draw(XPLMWindowID window, void * ref) {
     const bool close = self.editor_.draw(self.active_profile_path_);
     ImGui::Render();
     if(close) {
+        if(!self.native_) self.release_gl_font();
         if(XPLMHasKeyboardFocus(window)) XPLMTakeKeyboardFocus(nullptr);
         XPLMSetWindowIsVisible(window, 0);
         return;

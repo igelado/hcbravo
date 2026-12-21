@@ -22,6 +22,8 @@ constexpr float identity[] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
 bool provide_native = false;
 XPLMCreateWindow_t window_params {};
 int created_textures = 0, destroyed_textures = 0, native_batches = 0, transform_depth = 0;
+int last_window_visible = -1;
+int generated_texture_id = 0;
 void * create_texture(const unsigned char *, int, int) { ++created_textures; return &symbol; }
 void destroy_texture(void *) { ++destroyed_textures; }
 void draw_calls(const XPLMMesh_t *, int, const XPLMDrawCall_t *) { ++native_batches; }
@@ -62,23 +64,33 @@ XPLMWindowID XPLMCreateWindowEx(XPLMCreateWindow_t * params) {
 }
 void XPLMSetWindowTitle(XPLMWindowID, const char *) {}
 void XPLMSetWindowResizingLimits(XPLMWindowID, int, int, int, int) {}
-void XPLMSetWindowIsVisible(XPLMWindowID, int) {}
+void XPLMSetWindowIsVisible(XPLMWindowID, int visible) { last_window_visible = visible; }
 void XPLMBringWindowToFront(XPLMWindowID) {}
 void XPLMGetMouseLocationGlobal(int * x, int * y) { *x = 0; *y = 0; }
 int XPLMHasKeyboardFocus(XPLMWindowID) { return 0; }
 void XPLMTakeKeyboardFocus(XPLMWindowID) {}
-void XPLMGenerateTextureNumbers(int * textures, int) { *textures = 0; }
+void XPLMGenerateTextureNumbers(int * textures, int) { *textures = generated_texture_id; }
 void XPLMSetGraphicsState(int, int, int, int, int, int, int) {}
 void XPLMBindTexture2d(int, int) {}
 }
 
 TEST(EditorRenderer, OlderHostGetsLegacySizedOpenGLWindow) {
     provide_native = false;
+    last_window_visible = -1;
     const std::filesystem::path active;
     xplane_profile_editor editor(std::filesystem::path(HCBRAVO_SOURCE_DIR) / "conf", active);
     editor.show();
     EXPECT_EQ(window_params.contentType, xplm_WindowContentTypeOpenGL);
     EXPECT_EQ(window_params.structSize, offsetof(XPLMCreateWindow_t, contentType));
+    EXPECT_EQ(last_window_visible, 1);
+    // Non-positive texture IDs must abort before calling GL and hide the window.
+    for(const int bad_id : {0, -1}) {
+        generated_texture_id = bad_id;
+        last_window_visible = 1;
+        window_params.drawWindowFunc(reinterpret_cast<XPLMWindowID>(&symbol), window_params.refcon);
+        EXPECT_EQ(last_window_visible, 0);
+    }
+    generated_texture_id = 0;
 }
 
 TEST(EditorRenderer, NewerHostRendersNativeFramesAndReleasesItsTexture) {
@@ -123,4 +135,15 @@ TEST(EditorRenderer, ClipIntersectsHostScissorAndRejectsOffscreenCommands) {
     const auto clipped = editor_scissor({-1,-1,-.5f,-.5f}, identity, identity, viewport, outer);
     EXPECT_EQ(clipped[2], 0);
     EXPECT_EQ(clipped[3], 0);
+}
+
+TEST(EditorRenderer, ClipRejectsDegenerateProjection) {
+    const int viewport[] = {0, 0, 200, 200};
+    constexpr float zero_w[] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,0};
+    EXPECT_EQ(editor_scissor({0,0,1,1}, identity, zero_w, viewport, viewport),
+              (std::array<int,4>{0,0,0,0}));
+    constexpr float nan_matrix[] = {std::numeric_limits<float>::quiet_NaN(),0,0,0,
+                                    0,1,0,0, 0,0,1,0, 0,0,0,1};
+    EXPECT_EQ(editor_scissor({0,0,1,1}, nan_matrix, identity, viewport, viewport),
+              (std::array<int,4>{0,0,0,0}));
 }

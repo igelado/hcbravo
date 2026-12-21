@@ -7,6 +7,7 @@ on:
       - 'CMakeLists.txt'
       - '.github/workflows/**'
       - 'conf/**'
+      - 'ext/**'
       - 'profiles/**'
       - 'src/**'
       - 'tests/**'
@@ -48,6 +49,19 @@ jobs:
       os: ubuntu-latest
       build-type: Debug
       sanitizers: true
+
+  profile-editor:
+    name: profile-editor (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    uses: ./.github/workflows/build.yml
+    with:
+      os: ${{ matrix.os }}
+      build-plugin: false
+      build-profile-editor: true
 
   package:
     runs-on: ubuntu-latest
@@ -95,6 +109,7 @@ jobs:
           install -D windows/Release/hcbravo.xpl Resources/plugins/hcbravo/win_x64/hcbravo.xpl
           cp -R "${{ github.workspace }}/ext/AeroSoft/joystick configs" "Resources/joystick configs/"
           cp -R ${{ github.workspace }}/conf Resources/plugins/hcbravo/conf
+          cp ubuntu/Dear-ImGui-LICENSE.txt ubuntu/Roboto-LICENSE.txt Resources/plugins/hcbravo/
           mkdir -p Output/preferences
           cp "${{ github.workspace }}"/profiles/*.prf Output/preferences/
           zip -r hcbravo-pr.zip Resources Output

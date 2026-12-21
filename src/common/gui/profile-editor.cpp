@@ -191,20 +191,25 @@ bool profile_editor::dataref_exists(const std::string & path) {
     return entry->second;
 }
 
-void profile_editor::set_dataref_lookup(std::function<bool(const char *)> lookup, std::string source) {
+void profile_editor::set_dataref_lookup(std::function<bool(const char *)> lookup, std::string source,
+                                        bool dynamic) {
     find_dataref_ = std::move(lookup);
     dataref_source_ = std::move(source);
+    dataref_lookup_dynamic_ = dynamic;
     dataref_status_.clear();
+    next_dataref_check_ = 0;
 }
 
 void profile_editor::draw_dataref_warnings() {
     if(!find_dataref_) return;
 
-    // Retry periodically as aircraft and plugins can register DataRefs later.
-    const double now = ImGui::GetTime();
-    if(now >= next_dataref_check_) {
-        dataref_status_.clear();
-        next_dataref_check_ = now + 2.0;
+    // Retry periodically when backed by a live host where DataRefs may be registered later.
+    if(dataref_lookup_dynamic_) {
+        const double now = ImGui::GetTime();
+        if(now >= next_dataref_check_) {
+            dataref_status_.clear();
+            next_dataref_check_ = now + 2.0;
+        }
     }
 
     std::set<std::string_view> missing;
@@ -235,7 +240,8 @@ void profile_editor::draw_dataref_warnings() {
     }
 }
 
-void profile_editor::draw_datarefs(datarefs & mappings, bool compact, bool single) {
+void profile_editor::draw_datarefs(datarefs & mappings, bool compact, bool single,
+                                   bool boolean_options) {
     auto remove = mappings.size();
     bool add = false;
     const char * remove_label = compact ? "Remove" : "Remove DataRef";
@@ -267,13 +273,13 @@ void profile_editor::draw_datarefs(datarefs & mappings, bool compact, bool singl
         if(found) ImGui::PopStyleColor();
         const bool options_open = !compact || ImGui::TreeNode("Options");
         if(options_open) {
-            ImGui::Checkbox("Invert", &mapping.invert);
+            if(boolean_options) ImGui::Checkbox("Invert", &mapping.invert);
             bool indexed = mapping.index.has_value();
             if(ImGui::Checkbox("Use array index", &indexed)) {
                 mapping.index = indexed ? std::optional<int>(0) : std::nullopt;
             }
             if(mapping.index) ImGui::InputInt("Index", &*mapping.index);
-            draw_match_list("Values (optional)", mapping.values);
+            if(boolean_options) draw_match_list("Values (optional)", mapping.values);
             if(compact) ImGui::TreePop();
         }
         if(ImGui::Button(remove_label)) remove = index;
@@ -443,11 +449,11 @@ void profile_editor::draw_autopilot() {
     }
     ImGui::PushID(dial_keys[selected_dial_]);
     ImGui::Text("%s value DataRef", dial_labels[selected_dial_]);
-    draw_datarefs(autopilot_dials_[selected_dial_], false, true);
+    draw_datarefs(autopilot_dials_[selected_dial_], false, true, false);
     if(selected_dial_ == 4) {
         ImGui::PushID("Mach");
         ImGui::TextUnformatted("Mach indicator DataRef");
-        draw_datarefs(mach_dataref_, false, true);
+        draw_datarefs(mach_dataref_, false, true, true);
         ImGui::PopID();
     }
     ImGui::PopID();
@@ -469,6 +475,7 @@ void profile_editor::set_directory(const std::filesystem::path & directory) {
     next.refresh_profiles_ = false;
     next.find_dataref_ = find_dataref_;
     next.dataref_source_ = dataref_source_;
+    next.dataref_lookup_dynamic_ = dataref_lookup_dynamic_;
     next.annunciator_font_ = annunciator_font_;
     *this = std::move(next);
 }
@@ -476,13 +483,15 @@ void profile_editor::set_directory(const std::filesystem::path & directory) {
 void profile_editor::refresh_profiles() {
     std::vector<profile_badge> profiles;
     for(const auto & entry : std::filesystem::directory_iterator(directory_)) {
-        if(entry.path().extension() != ".yaml" || !entry.is_regular_file()) continue;
+        if(entry.path().extension() != ".yaml") continue;
+        std::error_code error;
+        if(!entry.is_regular_file(error) || error) continue;
         const auto filename = entry.path().filename();
-        const auto parsed = conf::configuration::read(entry.path().string());
+        const auto parsed = conf::configuration::read_file(entry.path());
         profiles.push_back({
             filename,
             parsed ? parsed->models().front() : "YAML",
-            parsed ? parsed->aircrafts().front() : filename.generic_string()
+            parsed ? parsed->aircrafts().front() : editor_generic_path_utf8(filename)
         });
     }
     std::sort(profiles.begin(), profiles.end(), [](const auto & left, const auto & right) {
@@ -507,7 +516,7 @@ void profile_editor::draw_profile_list(const std::filesystem::path & active_prof
 
     constexpr float padding = 6.0f;
     for(const auto & profile : profiles_) {
-        const auto path = profile.path.generic_string();
+        const auto path = editor_generic_path_utf8(profile.path);
         ImGui::PushID(path.c_str());
         const auto origin = ImGui::GetCursorScreenPos();
         const float width = ImGui::GetContentRegionAvail().x;
@@ -538,16 +547,35 @@ void profile_editor::draw_profile_list(const std::filesystem::path & active_prof
         }
         ImGui::SetItemTooltip("%s%s", path.c_str(), active ? "\nActive in X-Plane" : "");
         ImGui::PopID();
-        if(selected && profile.path != source_) open(profile.path);
+        if(selected && profile.path != source_) {
+            if(has_unsaved_changes()) {
+                pending_profile_ = profile.path;
+                open_discard_popup_ = true;
+            } else {
+                open(profile.path);
+            }
+        }
     }
+}
+
+profile_editor::draft_snapshot profile_editor::current_draft() const {
+    return {
+        name_, aircraft_names_, icao_codes_, gear_datarefs_,
+        annunciator_datarefs_, autopilot_modes_, autopilot_dials_, mach_dataref_
+    };
+}
+
+bool profile_editor::has_unsaved_changes() const {
+    return !source_.empty() && current_draft() != saved_draft_;
 }
 
 void profile_editor::open(const std::filesystem::path & profile) {
     const auto source = directory_ / profile;
+    const auto source_text = editor_path_utf8(source);
     YAML::Node document;
-    const auto parsed = conf::configuration::read(source.string(), &document);
+    const auto parsed = conf::configuration::read_file(source, &document);
     if(!parsed) {
-        throw std::runtime_error("Could not open " + source.string() + ". See the log for details.");
+        throw std::runtime_error("Could not open " + source_text + ". See the log for details.");
     }
     annunciator_datarefs_ = {};
     if(const auto & panel = parsed->annunciator()) {
@@ -589,7 +617,8 @@ void profile_editor::open(const std::filesystem::path & profile) {
     icao_codes_ = parsed->models();
     document_ = document;
     source_ = profile;
-    message_ = "Opened " + source.string();
+    saved_draft_ = current_draft();
+    message_ = "Opened " + source_text;
 }
 
 YAML::Node profile_editor::serialize_annunciators() const {
@@ -617,7 +646,9 @@ profile_editor::datarefs profile_editor::read_datarefs(const conf::value & mappi
 
 bool profile_editor::valid_datarefs(const datarefs & mappings) {
     return std::all_of(mappings.begin(), mappings.end(), [](const auto & mapping) {
-        return !mapping.path.empty() && (!mapping.index || *mapping.index >= 0);
+        return !mapping.path.empty() && (!mapping.index || *mapping.index >= 0) &&
+               std::none_of(mapping.values.begin(), mapping.values.end(),
+                            [](const auto & value) { return value.empty(); });
     });
 }
 
@@ -633,7 +664,7 @@ const char * profile_editor::draft_error() const {
     });
     if(!valid(annunciator_datarefs_) || !valid_gear || !valid(autopilot_modes_) ||
        !valid(autopilot_dials_) || !valid_datarefs(mach_dataref_)) {
-        return "Fill every DataRef path and use nonnegative array indices.";
+        return "Fill every DataRef path and match value, and use nonnegative array indices.";
     }
     if(autopilot_dials_.back().empty() != mach_dataref_.empty()) {
         return "The IAS dial needs both value and Mach indicator DataRefs.";
@@ -738,14 +769,14 @@ bool write_new_profile(const std::filesystem::path & path, const std::string & c
     if(file == nullptr) {
         const auto error = errno;
         if(error == EEXIST) return false;
-        throw std::system_error(error, std::generic_category(), "Could not create " + path.string());
+        throw std::system_error(error, std::generic_category(), "Could not create " + editor_path_utf8(path));
     }
     const bool written = std::fwrite(contents.data(), 1, contents.size(), file) == contents.size();
     const bool closed = std::fclose(file) == 0;
     if(!written || !closed) {
         std::error_code ignored;
         std::filesystem::remove(path, ignored);
-        throw std::runtime_error("Could not write " + path.string());
+        throw std::runtime_error("Could not write " + editor_path_utf8(path));
     }
     return true;
 }
@@ -772,7 +803,8 @@ void profile_editor::save() {
         std::filesystem::remove(temporary, ignored);
         throw;
     }
-    message_ = "Saved " + path.string();
+    saved_draft_ = current_draft();
+    message_ = "Saved " + editor_path_utf8(path);
     refresh_profiles_ = true;
 }
 
@@ -789,7 +821,8 @@ void profile_editor::make_copy() {
         if(!write_new_profile(path, contents)) continue;
         source_ = std::move(filename);
         name_ = std::move(copy_name);
-        message_ = "Created " + path.string();
+        saved_draft_ = current_draft();
+        message_ = "Created " + editor_path_utf8(path);
         refresh_profiles_ = true;
         return;
     }
@@ -821,7 +854,8 @@ bool profile_editor::draw(const std::filesystem::path & active_profile, const ch
         if(ImGui::BeginChild("Profile details")) {
             try {
                 if(!source_.empty()) {
-                    ImGui::TextWrapped("Editing %s", source_.generic_string().c_str());
+                    ImGui::TextWrapped("Editing %s%s", editor_generic_path_utf8(source_).c_str(),
+                                       has_unsaved_changes() ? " (unsaved)" : "");
                     ImGui::InputText("Profile name", &name_);
                     const auto * error = draft_error();
                     ImGui::BeginDisabled(error != nullptr);
@@ -883,6 +917,33 @@ bool profile_editor::draw(const std::filesystem::path & active_profile, const ch
             ImGui::EndChild();
         }
         ImGui::EndChild();
+        if(open_discard_popup_) {
+            ImGui::OpenPopup("Discard unsaved changes?");
+            open_discard_popup_ = false;
+        }
+        if(ImGui::BeginPopupModal("Discard unsaved changes?", nullptr,
+                                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+            ImGui::TextWrapped("Discard unsaved changes to %s and open %s?",
+                               editor_generic_path_utf8(source_).c_str(),
+                               editor_generic_path_utf8(pending_profile_).c_str());
+            if(ImGui::Button("Discard changes")) {
+                const auto next_profile = std::move(pending_profile_);
+                pending_profile_.clear();
+                try {
+                    open(next_profile);
+                }
+                catch(const std::exception & error) {
+                    message_ = error.what();
+                }
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if(ImGui::Button("Cancel")) {
+                pending_profile_.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
     }
     ImGui::End();
     return close;

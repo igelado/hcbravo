@@ -23,6 +23,14 @@ on:
         description: "Build with AddressSanitizer and UndefinedBehaviorSanitizer (Linux/macOS only)"
         default: false
         type: boolean
+      build-plugin:
+        description: "Build the X-Plane plugin"
+        default: true
+        type: boolean
+      build-profile-editor:
+        description: "Build the standalone profile editor"
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -47,12 +55,27 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y libudev-dev libusb-1.0-0-dev libgl1-mesa-dev
 
+    - name: Install profile editor dependencies
+      if: runner.os == 'Linux' && inputs.build-profile-editor
+      run: |
+        sudo apt-get install -y pkg-config libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxkbcommon-dev libwayland-dev wayland-protocols libcurl4-openssl-dev
+
     - name: Configure CMake
       shell: bash
       env:
         SANITIZER_FLAGS: ${{ inputs.sanitizers && '-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer' || '' }}
+        BUILD_PLUGIN: ${{ inputs.build-plugin && 'ON' || 'OFF' }}
+        BUILD_PROFILE_EDITOR: ${{ inputs.build-profile-editor && 'ON' || 'OFF' }}
       run: |
-        cmake -B "${{ steps.strings.outputs.build-output-dir }}"           -DCMAKE_BUILD_TYPE=${{ inputs.build-type }}           ${SANITIZER_FLAGS:+-DCMAKE_C_FLAGS="$SANITIZER_FLAGS"}           ${SANITIZER_FLAGS:+-DCMAKE_CXX_FLAGS="$SANITIZER_FLAGS"}           ${SANITIZER_FLAGS:+-DCMAKE_EXE_LINKER_FLAGS="$SANITIZER_FLAGS"}           ${SANITIZER_FLAGS:+-DCMAKE_SHARED_LINKER_FLAGS="$SANITIZER_FLAGS"}           -S "${{ github.workspace }}"
+        cmake -B "${{ steps.strings.outputs.build-output-dir }}" \
+          -DCMAKE_BUILD_TYPE=${{ inputs.build-type }} \
+          -DHCBRAVO_BUILD_PLUGIN="$BUILD_PLUGIN" \
+          -DHCBRAVO_BUILD_PROFILE_EDITOR="$BUILD_PROFILE_EDITOR" \
+          ${SANITIZER_FLAGS:+-DCMAKE_C_FLAGS="$SANITIZER_FLAGS"} \
+          ${SANITIZER_FLAGS:+-DCMAKE_CXX_FLAGS="$SANITIZER_FLAGS"} \
+          ${SANITIZER_FLAGS:+-DCMAKE_EXE_LINKER_FLAGS="$SANITIZER_FLAGS"} \
+          ${SANITIZER_FLAGS:+-DCMAKE_SHARED_LINKER_FLAGS="$SANITIZER_FLAGS"} \
+          -S "${{ github.workspace }}"
 
     - name: Build
       run: cmake --build ${{ steps.strings.outputs.build-output-dir }} --config ${{ inputs.build-type }}
@@ -72,6 +95,8 @@ jobs:
         BUILD_CONFIG: ${{ inputs.build-type }}
       run: |
         artifact_dir="$BUILD_OUTPUT_DIR/artifact"
+        stage_dir="$BUILD_OUTPUT_DIR/stage"
+        cmake --install "$BUILD_OUTPUT_DIR" --config "$BUILD_CONFIG" --prefix "$stage_dir"
         if [[ "$RUNNER_OS" == "Windows" ]]; then
           mkdir -p "$artifact_dir/$BUILD_CONFIG"
           cp "$BUILD_OUTPUT_DIR/$BUILD_CONFIG/hcbravo.xpl" "$artifact_dir/$BUILD_CONFIG/hcbravo.xpl"
@@ -79,6 +104,8 @@ jobs:
           mkdir -p "$artifact_dir"
           cp "$BUILD_OUTPUT_DIR/hcbravo.xpl" "$artifact_dir/hcbravo.xpl"
         fi
+        cp "$stage_dir/Resources/plugins/hcbravo/Dear-ImGui-LICENSE.txt" "$artifact_dir/"
+        cp "$stage_dir/Resources/plugins/hcbravo/Roboto-LICENSE.txt" "$artifact_dir/"
 
     - name: Upload
       if: ${{ inputs.upload == true }}

@@ -7,6 +7,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -15,13 +16,31 @@
 struct ImFont;
 namespace conf { class key; class value; }
 
+inline std::string editor_path_utf8(const std::filesystem::path & path) {
+    const auto text = path.u8string();
+    return std::string(reinterpret_cast<const char *>(text.data()), text.size());
+}
+
+inline std::string editor_generic_path_utf8(const std::filesystem::path & path) {
+    const auto text = path.generic_u8string();
+    return std::string(reinterpret_cast<const char *>(text.data()), text.size());
+}
+
+inline std::filesystem::path editor_path_from_utf8(std::string_view text) {
+    return std::filesystem::path(std::u8string_view(
+        reinterpret_cast<const char8_t *>(text.data()), text.size()));
+}
+
 class profile_editor {
     std::filesystem::path directory_;
     std::function<bool(const char *)> find_dataref_;
     std::string dataref_source_ = "X-Plane";
+    bool dataref_lookup_dynamic_ = true;
     std::unordered_map<std::string, bool> dataref_status_;
     double next_dataref_check_ = 0;
     std::filesystem::path source_;
+    std::filesystem::path pending_profile_;
+    bool open_discard_popup_ = false;
     struct profile_badge {
         std::filesystem::path path;
         std::string icao;
@@ -40,12 +59,26 @@ class profile_editor {
         bool invert = false;
         std::optional<int> index;
         std::vector<std::string> values;
+        bool operator==(const dataref_mapping &) const = default;
     };
     using datarefs = std::vector<dataref_mapping>;
     struct gear_mappings {
         datarefs safe;
         datarefs unsafe;
+        bool operator==(const gear_mappings &) const = default;
     };
+    struct draft_snapshot {
+        std::string name;
+        std::vector<std::string> aircraft_names;
+        std::vector<std::string> icao_codes;
+        std::array<gear_mappings, 3> gear_datarefs;
+        std::array<datarefs, 14> annunciator_datarefs;
+        std::array<datarefs, 8> autopilot_modes;
+        std::array<datarefs, 5> autopilot_dials;
+        datarefs mach_dataref;
+        bool operator==(const draft_snapshot &) const = default;
+    };
+    draft_snapshot saved_draft_;
     std::array<gear_mappings, 3> gear_datarefs_;
     std::array<datarefs, 14> annunciator_datarefs_;
     int selected_annunciator_ = 0;
@@ -65,7 +98,10 @@ class profile_editor {
     void draw_autopilot();
     bool dataref_exists(const std::string & path);
     void draw_dataref_warnings();
-    void draw_datarefs(datarefs & mappings, bool compact = false, bool single = false);
+    void draw_datarefs(datarefs & mappings, bool compact = false, bool single = false,
+                       bool boolean_options = true);
+    draft_snapshot current_draft() const;
+    bool has_unsaved_changes() const;
     static dataref_mapping read_dataref(const conf::key & key);
     YAML::Node serialize_autopilot() const;
     static datarefs read_datarefs(const conf::value & mapping);
@@ -88,7 +124,8 @@ public:
     void load_fonts();
     const std::filesystem::path & directory() const noexcept { return directory_; }
     void set_directory(const std::filesystem::path & directory);
-    void set_dataref_lookup(std::function<bool(const char *)> lookup, std::string source);
+    void set_dataref_lookup(std::function<bool(const char *)> lookup, std::string source,
+                            bool dynamic = true);
     bool draw(const std::filesystem::path & active_profile = {}, const char * lookup_status = nullptr,
               const std::function<void()> & host_controls = {});
 };

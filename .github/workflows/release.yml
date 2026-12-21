@@ -104,6 +104,7 @@ jobs:
           install -D windows/Release/hcbravo.xpl Resources/plugins/hcbravo/win_x64/hcbravo.xpl
           cp -R "${{ github.workspace }}/ext/AeroSoft/joystick configs" "Resources/joystick configs/"
           cp -R "${{ github.workspace }}/conf" Resources/plugins/hcbravo/conf
+          cp ubuntu/Dear-ImGui-LICENSE.txt ubuntu/Roboto-LICENSE.txt Resources/plugins/hcbravo/
           mkdir -p Output/preferences
           cp "${{ github.workspace }}"/profiles/*.prf Output/preferences/
           zip -r "hcbravo-v${RELEASE_VERSION}.zip" Resources Output

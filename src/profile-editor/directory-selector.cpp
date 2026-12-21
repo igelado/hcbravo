@@ -36,7 +36,7 @@ bool parent_directory_control(bool list_entry = false) {
 }
 
 directory_selector::directory_selector(const profile_editor & editor)
-    : path_(editor.directory().string()) {}
+    : path_(editor_path_utf8(editor.directory())) {}
 
 bool directory_selector::browse(const std::filesystem::path & directory) {
     try {
@@ -49,7 +49,7 @@ bool directory_selector::browse(const std::filesystem::path & directory) {
         }
         std::sort(folders.begin(), folders.end());
         browsing_ = resolved;
-        browse_path_ = resolved.string();
+        browse_path_ = editor_path_utf8(resolved);
         folders_ = std::move(folders);
         error_.clear();
         return true;
@@ -63,7 +63,7 @@ bool directory_selector::browse(const std::filesystem::path & directory) {
 bool directory_selector::select(profile_editor & editor, const std::filesystem::path & directory) {
     try {
         editor.set_directory(resolve_directory_path(directory, editor.directory()));
-        path_ = editor.directory().string();
+        path_ = editor_path_utf8(editor.directory());
         error_.clear();
         return true;
     }
@@ -78,7 +78,7 @@ void directory_selector::draw(profile_editor & editor) {
     const bool enter = ImGui::InputText("##configuration-directory", &path_, ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::SetItemTooltip("Configuration directory");
     ImGui::SameLine();
-    if(ImGui::Button("Open directory") || enter) select(editor, path_);
+    if(ImGui::Button("Open directory") || enter) select(editor, editor_path_from_utf8(path_));
     ImGui::SameLine();
     if(ImGui::Button("Browse...")) {
         std::error_code error;
@@ -94,7 +94,7 @@ void directory_selector::draw(profile_editor & editor) {
         ImGui::SetNextItemWidth(-60);
         const bool go = ImGui::InputText("##browse-path", &browse_path_, ImGuiInputTextFlags_EnterReturnsTrue);
         ImGui::SameLine();
-        if(ImGui::Button("Go") || go) browse(browse_path_);
+        if(ImGui::Button("Go") || go) browse(editor_path_from_utf8(browse_path_));
         const bool can_go_up = !browsing_.empty() && browsing_ != browsing_.root_path();
         ImGui::BeginDisabled(!can_go_up);
         if(parent_directory_control()) browse("..");
@@ -105,7 +105,7 @@ void directory_selector::draw(profile_editor & editor) {
             if(parent_directory_control(true)) navigate = browsing_.parent_path();
             ImGui::EndDisabled();
             for(const auto & folder : folders_) {
-                const auto label = folder.filename().string();
+                const auto label = editor_path_utf8(folder.filename());
                 if(ImGui::Selectable(label.c_str())) navigate = folder;
             }
             if(folders_.empty()) ImGui::TextUnformatted("No subdirectories.");

@@ -56,6 +56,7 @@ int main(int argc, char ** argv) {
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui_ImplOpenGL3_Init("#version 150");
 
+    dataref_catalog_runtime catalog_runtime;
     std::stop_source cancel_catalog;
     auto catalog = std::async(std::launch::async, download_dataref_catalog, cancel_catalog.get_token());
     std::string lookup_status = "Loading the public X-Plane DataRef catalog...";
@@ -65,16 +66,16 @@ int main(int argc, char ** argv) {
             try {
                 editor.set_dataref_lookup([paths = catalog.get()](const char * path) {
                     return paths.contains(path);
-                }, "the public X-Plane catalog");
+                }, "the public X-Plane catalog", false);
                 lookup_status = "Checking the public X-Plane catalog. Custom DataRefs may be absent.";
             }
             catch(const std::exception & error) {
                 lookup_status = std::string("Online DataRef lookup unavailable. ") + error.what();
             }
         }
-        int width, height;
-        glfwGetFramebufferSize(window, &width, &height);
-        if(width == 0 || height == 0) {
+        int fb_width, fb_height;
+        glfwGetFramebufferSize(window, &fb_width, &fb_height);
+        if(fb_width == 0 || fb_height == 0) {
             glfwWaitEventsTimeout(0.1);
             continue;
         }
@@ -86,7 +87,7 @@ int main(int argc, char ** argv) {
             glfwSetWindowShouldClose(window, true);
         ImGui::Render();
 
-        glViewport(0, 0, width, height);
+        glViewport(0, 0, fb_width, fb_height);
         glClearColor(0.08f, 0.08f, 0.08f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

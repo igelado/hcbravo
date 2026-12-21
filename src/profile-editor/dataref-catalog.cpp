@@ -25,7 +25,7 @@ size_t append_response(char * data, size_t size, size_t count, void * context) n
     }
 }
 
-int cancel_download(void * context, curl_off_t, curl_off_t, curl_off_t, curl_off_t) {
+int cancel_download(void * context, curl_off_t, curl_off_t, curl_off_t, curl_off_t) noexcept {
     return static_cast<const std::stop_token *>(context)->stop_requested() ? 1 : 0;
 }
 
@@ -41,6 +41,18 @@ void collect_paths(const YAML::Node & entry, std::unordered_set<std::string> & p
 
 } // namespace
 #endif
+
+dataref_catalog_runtime::dataref_catalog_runtime() noexcept {
+#ifdef HCBRAVO_ONLINE_DATAREFS
+    initialized_ = curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK;
+#endif
+}
+
+dataref_catalog_runtime::~dataref_catalog_runtime() noexcept {
+#ifdef HCBRAVO_ONLINE_DATAREFS
+    if(initialized_) curl_global_cleanup();
+#endif
+}
 
 std::unordered_set<std::string> download_dataref_catalog(std::stop_token stop) {
 #ifdef HCBRAVO_ONLINE_DATAREFS
