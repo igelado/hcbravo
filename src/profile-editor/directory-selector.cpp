@@ -38,6 +38,11 @@ bool parent_directory_control(bool list_entry = false) {
 directory_selector::directory_selector(const profile_editor & editor)
     : path_(editor_path_utf8(editor.directory())) {}
 
+void directory_selector::sync(const profile_editor & editor) {
+    path_ = editor_path_utf8(editor.directory());
+    error_.clear();
+}
+
 bool directory_selector::browse(const std::filesystem::path & directory) {
     try {
         const auto resolved = std::filesystem::canonical(resolve_directory_path(directory,

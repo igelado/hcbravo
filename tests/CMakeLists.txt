@@ -14,9 +14,20 @@ include(CTest)
 if(HCBRAVO_BUILD_PROFILE_EDITOR)
     add_executable(directory-paths-test profile-editor/directory-paths-test.cpp)
     target_include_directories(directory-paths-test PRIVATE ${PROJECT_SOURCE_DIR}/src/profile-editor)
-    target_link_libraries(directory-paths-test PRIVATE GTest::gtest_main)
+    target_link_libraries(directory-paths-test PRIVATE GTest::gtest_main hcbravo-installer)
     gtest_discover_tests(directory-paths-test)
 endif()
+
+add_executable(installer-test common/installer-test.cpp)
+target_link_libraries(installer-test PRIVATE GTest::gtest_main hcbravo-installer)
+gtest_discover_tests(installer-test)
+
+add_test(NAME hcbravo-install-smoke
+    COMMAND ${CMAKE_COMMAND}
+        "-DHCBRAVO_INSTALL_EXE=$<TARGET_FILE:hcbravo-install>"
+        "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/install-smoke-tmp"
+        -P "${PROJECT_SOURCE_DIR}/tests/installer-cli-smoke.cmake"
+)
 
 if(TARGET hcbravo-editor)
     add_executable(profile-editor-test common/gui/profile-editor-test.cpp

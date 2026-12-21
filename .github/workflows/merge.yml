@@ -8,6 +8,7 @@ on:
       - '.github/workflows/**'
       - 'conf/**'
       - 'ext/**'
+      - 'packaging/**'
       - 'profiles/**'
       - 'src/**'
       - 'tests/**'
@@ -62,6 +63,21 @@ jobs:
       os: ${{ matrix.os }}
       build-plugin: false
       build-profile-editor: true
+
+  installer:
+    name: installer (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    uses: ./.github/workflows/build.yml
+    with:
+      os: ${{ matrix.os }}
+      build-plugin: true
+      build-profile-editor: true
+      package-installer: true
+      artifact-retention-days: 3
 
   package:
     runs-on: ubuntu-latest

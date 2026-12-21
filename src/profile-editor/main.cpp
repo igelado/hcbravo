@@ -14,18 +14,25 @@
 #include "profile-editor.h"
 #include "directory-selector.h"
 #include "directory-paths.h"
+#include "hcbravo-version.h"
+#include "plugin-installer-dialog.h"
 
 int main(int argc, char ** argv) {
     if(argc == 2 && std::string_view(argv[1]) == "--help") {
-        std::cout << "Usage: hcbravo-profile-editor [--profiles-dir DIRECTORY]\n";
+        std::cout << "Usage: hcbravo-profile-editor [--profiles-dir DIRECTORY] [--version]\n";
+        return 0;
+    }
+    if(argc == 2 && std::string_view(argv[1]) == "--version") {
+        std::cout << "hcbravo-profile-editor " << HCBRAVO_VERSION << '\n';
         return 0;
     }
     if(argc != 1 && (argc != 3 || std::string_view(argv[1]) != "--profiles-dir")) {
-        std::cerr << "Usage: hcbravo-profile-editor [--profiles-dir DIRECTORY]\n";
+        std::cerr << "Usage: hcbravo-profile-editor [--profiles-dir DIRECTORY] [--version]\n";
         return 2;
     }
     profile_editor editor(initial_configuration_directory(argc == 3 ? argv[2] : ""));
     directory_selector directories(editor);
+    plugin_installer_dialog installer_dialog;
 
     glfwSetErrorCallback([](int, const char * error) { std::cerr << "GLFW: " << error << '\n'; });
     if(!glfwInit()) return 1;
@@ -83,7 +90,10 @@ int main(int argc, char ** argv) {
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
-        if(editor.draw({}, lookup_status.c_str(), [&] { directories.draw(editor); }))
+        if(editor.draw({}, lookup_status.c_str(), [&] {
+            directories.draw(editor);
+            if(installer_dialog.draw(editor)) directories.sync(editor);
+        }))
             glfwSetWindowShouldClose(window, true);
         ImGui::Render();
 

@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: LGPL-2.1-only
+# Creates symlinks in /usr/local/bin so CLI tools work out of the box after installing the .pkg.
+set -eu
+
+APP_BIN="/Applications/HCBravo Profile Editor.app/Contents/MacOS"
+mkdir -p /usr/local/bin
+ln -sf "$APP_BIN/hcbravo-install" /usr/local/bin/hcbravo-install
+ln -sf "$APP_BIN/hcbravo-validate" /usr/local/bin/hcbravo-validate

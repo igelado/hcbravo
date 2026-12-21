@@ -37,7 +37,11 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       os: ${{ matrix.os }}
+      build-plugin: true
+      build-profile-editor: true
       upload: true
+      package-installer: true
+      version: ${{ inputs.version }}
       artifact-retention-days: 3
 
   package:
@@ -70,7 +74,7 @@ jobs:
           fi
           echo "version=$RELEASE_VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Gather Linux Package
+      - name: Gather Linux Plugin
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: output-ubuntu-latest
@@ -78,23 +82,47 @@ jobs:
           run-id: ${{ github.run_id }}
           path: ${{ steps.strings.outputs.build-output-dir }}/ubuntu
 
-      - name: Gather Windows Package
+      - name: Gather Windows Plugin
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: output-windows-latest
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.run_id }}
           path: ${{ steps.strings.outputs.build-output-dir }}/windows
-      
-      - name: Gather MacOS Package
+
+      - name: Gather MacOS Plugin
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: output-macos-latest
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.run_id }}
           path: ${{ steps.strings.outputs.build-output-dir }}/macos
- 
-      - name: Pack Plugins 
+
+      - name: Gather Linux Installers
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: installer-ubuntu-latest
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.run_id }}
+          path: ${{ steps.strings.outputs.build-output-dir }}/release
+
+      - name: Gather Windows Installer
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: installer-windows-latest
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.run_id }}
+          path: ${{ steps.strings.outputs.build-output-dir }}/release
+
+      - name: Gather MacOS Installers
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: installer-macos-latest
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.run_id }}
+          path: ${{ steps.strings.outputs.build-output-dir }}/release
+
+      - name: Pack Plugins and Compute Checksums
         working-directory: ${{ steps.strings.outputs.build-output-dir }}
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
@@ -107,8 +135,10 @@ jobs:
           cp ubuntu/Dear-ImGui-LICENSE.txt ubuntu/Roboto-LICENSE.txt Resources/plugins/hcbravo/
           mkdir -p Output/preferences
           cp "${{ github.workspace }}"/profiles/*.prf Output/preferences/
-          zip -r "hcbravo-v${RELEASE_VERSION}.zip" Resources Output
-          sha256sum "hcbravo-v${RELEASE_VERSION}.zip" > SHA256SUMS
+          mkdir -p release
+          zip -r "release/hcbravo-v${RELEASE_VERSION}.zip" Resources Output
+          (cd release && sha256sum * > SHA256SUMS)
+          ls -lh release/
 
       - name: Create Release Tag
         env:
@@ -125,6 +155,4 @@ jobs:
           tag_name: v${{ steps.version.outputs.version }}
           name: 'HCBravo Release v${{ steps.version.outputs.version }}'
           files: |
-            ${{ steps.strings.outputs.build-output-dir }}/hcbravo-v${{ steps.version.outputs.version }}.zip
-            ${{ steps.strings.outputs.build-output-dir }}/SHA256SUMS
-      
+            ${{ steps.strings.outputs.build-output-dir }}/release/*

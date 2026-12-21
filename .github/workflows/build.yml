@@ -15,6 +15,14 @@ on:
         description: "Upload Outputs"
         default: false
         type: boolean
+      package-installer:
+        description: "Build and smoke-test native OS installer(s)"
+        default: false
+        type: boolean
+      version:
+        description: "Version string passed to CMake and OS installers"
+        default: "0.0.1-dev"
+        type: string
       artifact-retention-days:
         description: "Number of days to keep uploaded build artifacts"
         default: 7
@@ -66,11 +74,19 @@ jobs:
         SANITIZER_FLAGS: ${{ inputs.sanitizers && '-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer' || '' }}
         BUILD_PLUGIN: ${{ inputs.build-plugin && 'ON' || 'OFF' }}
         BUILD_PROFILE_EDITOR: ${{ inputs.build-profile-editor && 'ON' || 'OFF' }}
+        HCBRAVO_VERSION: ${{ inputs.version }}
+        PACKAGE_INSTALLER: ${{ inputs.package-installer }}
       run: |
+        CPACK_GEN="ZIP"
+        if [[ "$RUNNER_OS" == "Linux" && "$PACKAGE_INSTALLER" == "true" ]]; then
+          CPACK_GEN="DEB"
+        fi
         cmake -B "${{ steps.strings.outputs.build-output-dir }}" \
           -DCMAKE_BUILD_TYPE=${{ inputs.build-type }} \
           -DHCBRAVO_BUILD_PLUGIN="$BUILD_PLUGIN" \
           -DHCBRAVO_BUILD_PROFILE_EDITOR="$BUILD_PROFILE_EDITOR" \
+          -DHCBRAVO_VERSION="$HCBRAVO_VERSION" \
+          -DHCBRAVO_CPACK_GENERATOR="$CPACK_GEN" \
           ${SANITIZER_FLAGS:+-DCMAKE_C_FLAGS="$SANITIZER_FLAGS"} \
           ${SANITIZER_FLAGS:+-DCMAKE_CXX_FLAGS="$SANITIZER_FLAGS"} \
           ${SANITIZER_FLAGS:+-DCMAKE_EXE_LINKER_FLAGS="$SANITIZER_FLAGS"} \
@@ -96,7 +112,7 @@ jobs:
       run: |
         artifact_dir="$BUILD_OUTPUT_DIR/artifact"
         stage_dir="$BUILD_OUTPUT_DIR/stage"
-        cmake --install "$BUILD_OUTPUT_DIR" --config "$BUILD_CONFIG" --prefix "$stage_dir"
+        cmake --install "$BUILD_OUTPUT_DIR" --config "$BUILD_CONFIG" --component xplane_plugin --prefix "$stage_dir"
         if [[ "$RUNNER_OS" == "Windows" ]]; then
           mkdir -p "$artifact_dir/$BUILD_CONFIG"
           cp "$BUILD_OUTPUT_DIR/$BUILD_CONFIG/hcbravo.xpl" "$artifact_dir/$BUILD_CONFIG/hcbravo.xpl"
@@ -113,4 +129,117 @@ jobs:
       with:
         name: output-${{ inputs.os }}
         path: ${{ steps.strings.outputs.build-output-dir }}/artifact
+        retention-days: ${{ inputs.artifact-retention-days }}
+
+    - name: Stage installer payload
+      if: ${{ inputs.package-installer == true }}
+      shell: bash
+      env:
+        BUILD_OUTPUT_DIR: ${{ steps.strings.outputs.build-output-dir }}
+        BUILD_CONFIG: ${{ inputs.build-type }}
+      run: |
+        stage_dir="$BUILD_OUTPUT_DIR/installer-stage"
+        rm -rf "$stage_dir"
+        for comp in app tools payload; do
+          cmake --install "$BUILD_OUTPUT_DIR" --config "$BUILD_CONFIG" --component "$comp" --prefix "$stage_dir"
+        done
+
+    - name: Smoke-test staged hcbravo-install
+      if: ${{ inputs.package-installer == true }}
+      shell: bash
+      env:
+        BUILD_OUTPUT_DIR: ${{ steps.strings.outputs.build-output-dir }}
+      run: |
+        stage_dir="$BUILD_OUTPUT_DIR/installer-stage"
+        fake_xp="$BUILD_OUTPUT_DIR/fake-xplane-smoke"
+        rm -rf "$fake_xp"
+        mkdir -p "$fake_xp/Resources/plugins"
+        if [[ "$RUNNER_OS" == "Windows" ]]; then
+          touch "$fake_xp/X-Plane.exe"
+          installer_bin="$stage_dir/hcbravo-install.exe"
+          os_dir="win_x64"
+        elif [[ "$RUNNER_OS" == "macOS" ]]; then
+          mkdir -p "$fake_xp/X-Plane.app"
+          installer_bin="$stage_dir/bin/hcbravo-install"
+          os_dir="mac_x64"
+        else
+          touch "$fake_xp/X-Plane-x86_64"
+          installer_bin="$stage_dir/bin/hcbravo-install"
+          os_dir="lin_x64"
+        fi
+        "$installer_bin" --version
+        "$installer_bin" --xplane-dir "$fake_xp"
+        test -f "$fake_xp/Resources/plugins/hcbravo/$os_dir/hcbravo.xpl"
+        test -f "$fake_xp/Resources/plugins/hcbravo/conf/c172.yaml"
+        echo "user-edit: true" >> "$fake_xp/Resources/plugins/hcbravo/conf/c172.yaml"
+        "$installer_bin" --xplane-dir "$fake_xp"
+        grep -q "user-edit: true" "$fake_xp/Resources/plugins/hcbravo/conf/c172.yaml"
+        "$installer_bin" --xplane-dir "$fake_xp" --overwrite-configs
+        ! grep -q "user-edit: true" "$fake_xp/Resources/plugins/hcbravo/conf/c172.yaml"
+        test -f "$fake_xp/Resources/plugins/hcbravo/conf/c172.yaml.bak"
+        "$installer_bin" --xplane-dir "$fake_xp" --uninstall
+        test ! -f "$fake_xp/Resources/plugins/hcbravo/$os_dir/hcbravo.xpl"
+        test -f "$fake_xp/Resources/plugins/hcbravo/conf/c172.yaml"
+
+    - name: Build Windows Inno Setup installer
+      if: ${{ inputs.package-installer == true && runner.os == 'Windows' }}
+      shell: pwsh
+      env:
+        BUILD_OUTPUT_DIR: ${{ steps.strings.outputs.build-output-dir }}
+        HCBRAVO_VERSION: ${{ inputs.version }}
+      run: |
+        $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+        if (-not $iscc) {
+          choco install innosetup --no-progress -y
+          $env:Path += ";C:\Program Files (x86)\Inno Setup 6"
+        }
+        $stageDir = Join-Path $env:BUILD_OUTPUT_DIR "installer-stage"
+        $distDir = Join-Path $env:BUILD_OUTPUT_DIR "dist"
+        New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+        iscc "/DVersion=$env:HCBRAVO_VERSION" "/DStageDir=$stageDir" "/DOutputDir=$distDir" "packaging\windows\hcbravo.iss"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Build macOS installers (.dmg and .pkg)
+      if: ${{ inputs.package-installer == true && runner.os == 'macOS' }}
+      shell: bash
+      env:
+        BUILD_OUTPUT_DIR: ${{ steps.strings.outputs.build-output-dir }}
+        HCBRAVO_VERSION: ${{ inputs.version }}
+        APPLE_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
+        APPLE_INSTALLER_SIGN_IDENTITY: ${{ secrets.APPLE_INSTALLER_SIGN_IDENTITY }}
+        APPLE_ID: ${{ secrets.APPLE_ID }}
+        APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+      run: |
+        bash packaging/macos/package.sh \
+          "$BUILD_OUTPUT_DIR/installer-stage" \
+          "$BUILD_OUTPUT_DIR/dist" \
+          "$HCBRAVO_VERSION"
+
+    - name: Build Linux installers (.deb and AppImage)
+      if: ${{ inputs.package-installer == true && runner.os == 'Linux' }}
+      shell: bash
+      env:
+        BUILD_OUTPUT_DIR: ${{ steps.strings.outputs.build-output-dir }}
+        HCBRAVO_VERSION: ${{ inputs.version }}
+      run: |
+        dist_dir="$BUILD_OUTPUT_DIR/dist"
+        mkdir -p "$dist_dir"
+        (cd "$BUILD_OUTPUT_DIR" && cpack -G DEB -B "$dist_dir")
+        # Download pinned appimagetool release for AppImage generation.
+        tool_path="$BUILD_OUTPUT_DIR/appimagetool-x86_64.AppImage"
+        curl -fsSL -o "$tool_path" \
+          "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+        chmod +x "$tool_path"
+        APPIMAGETOOL="$tool_path" bash packaging/linux/package-appimage.sh \
+          "$BUILD_OUTPUT_DIR/installer-stage" \
+          "$dist_dir" \
+          "$HCBRAVO_VERSION"
+
+    - name: Upload installer artifact
+      if: ${{ inputs.package-installer == true }}
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: installer-${{ inputs.os }}
+        path: ${{ steps.strings.outputs.build-output-dir }}/dist
         retention-days: ${{ inputs.artifact-retention-days }}

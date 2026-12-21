@@ -19,5 +19,6 @@ class directory_selector {
 
 public:
     explicit directory_selector(const profile_editor & editor);
+    void sync(const profile_editor & editor);
     void draw(profile_editor & editor);
 };

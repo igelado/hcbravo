@@ -44,18 +44,47 @@ hcbravo_harden(hcbravo)
 set(hcbravo_DIR "Resources")
 set(hcbravo_plugin_DIR "${hcbravo_DIR}/plugins/hcbravo")
 set(hcbravo_preferences_DIR "Output/preferences")
+
 install(TARGETS hcbravo
-    RUNTIME DESTINATION ${hcbravo_plugin_DIR}/${hcbravo_os_DIR}
-    LIBRARY DESTINATION ${hcbravo_plugin_DIR}/${hcbravo_os_DIR}
-    COMPONENT BINARIES
+    RUNTIME DESTINATION ${hcbravo_plugin_DIR}/${hcbravo_os_DIR} COMPONENT xplane_plugin
+    LIBRARY DESTINATION ${hcbravo_plugin_DIR}/${hcbravo_os_DIR} COMPONENT xplane_plugin
 )
 install(DIRECTORY ${PROJECT_SOURCE_DIR}/conf DESTINATION ${hcbravo_plugin_DIR}
+    COMPONENT xplane_plugin
     PATTERN "copies" EXCLUDE)
 install(FILES "${imgui_SOURCE_DIR}/LICENSE.txt" DESTINATION ${hcbravo_plugin_DIR}
-    RENAME Dear-ImGui-LICENSE.txt)
-install(FILES "${PROJECT_SOURCE_DIR}/ext/Roboto-LICENSE.txt" DESTINATION ${hcbravo_plugin_DIR})
-install(DIRECTORY "${PROJECT_SOURCE_DIR}/ext/AeroSoft/joystick configs" DESTINATION ${hcbravo_DIR})
-install(DIRECTORY ${PROJECT_SOURCE_DIR}/profiles/ DESTINATION ${hcbravo_preferences_DIR} FILES_MATCHING PATTERN "*.prf")
+    RENAME Dear-ImGui-LICENSE.txt
+    COMPONENT xplane_plugin)
+install(FILES "${PROJECT_SOURCE_DIR}/ext/Roboto-LICENSE.txt" DESTINATION ${hcbravo_plugin_DIR}
+    COMPONENT xplane_plugin)
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/ext/AeroSoft/joystick configs" DESTINATION ${hcbravo_DIR}
+    COMPONENT xplane_plugin)
+install(DIRECTORY ${PROJECT_SOURCE_DIR}/profiles/ DESTINATION ${hcbravo_preferences_DIR}
+    COMPONENT xplane_plugin
+    FILES_MATCHING PATTERN "*.prf")
+
+# Also stage the platform plugin payload for native OS installers.
+set(hcbravo_payload_res_DIR "${HCBRAVO_INSTALL_PAYLOAD_DIR}/Resources")
+set(hcbravo_payload_plugin_DIR "${hcbravo_payload_res_DIR}/plugins/hcbravo")
+set(hcbravo_payload_prefs_DIR "${HCBRAVO_INSTALL_PAYLOAD_DIR}/Output/preferences")
+
+install(TARGETS hcbravo
+    RUNTIME DESTINATION ${hcbravo_payload_plugin_DIR}/${hcbravo_os_DIR} COMPONENT payload
+    LIBRARY DESTINATION ${hcbravo_payload_plugin_DIR}/${hcbravo_os_DIR} COMPONENT payload
+)
+install(DIRECTORY ${PROJECT_SOURCE_DIR}/conf DESTINATION ${hcbravo_payload_plugin_DIR}
+    COMPONENT payload
+    PATTERN "copies" EXCLUDE)
+install(FILES "${imgui_SOURCE_DIR}/LICENSE.txt" DESTINATION ${hcbravo_payload_plugin_DIR}
+    RENAME Dear-ImGui-LICENSE.txt
+    COMPONENT payload)
+install(FILES "${PROJECT_SOURCE_DIR}/ext/Roboto-LICENSE.txt" DESTINATION ${hcbravo_payload_plugin_DIR}
+    COMPONENT payload)
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/ext/AeroSoft/joystick configs" DESTINATION ${hcbravo_payload_res_DIR}
+    COMPONENT payload)
+install(DIRECTORY ${PROJECT_SOURCE_DIR}/profiles/ DESTINATION ${hcbravo_payload_prefs_DIR}
+    COMPONENT payload
+    FILES_MATCHING PATTERN "*.prf")
 
 set_target_properties(hcbravo PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}"

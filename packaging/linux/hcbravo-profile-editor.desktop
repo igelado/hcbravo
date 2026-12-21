@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=HCBravo Profile Editor
+Comment=Edit HoneyComb Bravo Throttle aircraft profiles and manage the X-Plane 12 plugin
+Exec=hcbravo-profile-editor
+Icon=hcbravo
+Terminal=false
+Categories=Utility;Game;

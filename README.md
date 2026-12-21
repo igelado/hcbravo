@@ -20,6 +20,45 @@ this plugin uses YAML configuration files to define different profiles for knobs
 so adding support for a new aircraft is as straightforward as adding a new configuration
 file into the `conf` directory of the plugin.
 
+## Installation
+
+Pre-built installers are published on GitHub Releases for Windows, macOS (universal), and
+Linux. Each installer ships **HCBravo Profile Editor**, the `hcbravo-validate` and
+`hcbravo-install` CLI tools, and the bundled X-Plane 12 plugin payload.
+
+- **Windows**: Run `HCBravo-Setup-<version>-win64.exe`. The wizard installs the app and CLI
+  tools (optionally adding them to `PATH`) and offers an optional step to install the plugin
+  into your auto-detected X-Plane 12 folder immediately.
+- **macOS**: Open `HCBravo-<version>-macos-universal.pkg` to install
+  `HCBravo Profile Editor.app` into `/Applications` and link `hcbravo-install` and
+  `hcbravo-validate` into `/usr/local/bin`. Alternatively, drag the app from the `.dmg` into
+  `/Applications`.
+- **Linux**: Run `HCBravo-<version>-linux-x86_64.AppImage` directly, or install
+  `hcbravo_<version>_amd64.deb` with `sudo apt install ./hcbravo_<version>_amd64.deb`.
+- **Manual ZIP**: Download `hcbravo-v<version>.zip` and extract `Resources/` and `Output/`
+  into your top-level X-Plane 12 directory.
+
+### Installing or Updating the X-Plane 12 Plugin
+
+From **HCBravo Profile Editor**, click **Install / Update X-Plane Plugin...** to pick an
+auto-detected X-Plane 12 installation (or browse to one manually), install or update the
+plugin, or uninstall it. Modified bundled `.yaml` and `.prf` files are preserved by default.
+
+From the command line, use `hcbravo-install`:
+
+```sh
+hcbravo-install --list                                    # Show detected X-Plane 12 installs
+hcbravo-install                                           # Install into the single detected install
+hcbravo-install --xplane-dir "/path/to/X-Plane 12"        # Override auto-detection
+hcbravo-install --all                                     # Update all detected installs
+hcbravo-install --dry-run                                 # Preview changes without modifying files
+hcbravo-install --overwrite-configs                       # Replace modified bundled files (.bak saved)
+hcbravo-install --uninstall                               # Remove plugin binaries (keep conf/*.yaml)
+hcbravo-install --uninstall --remove-configs              # Also remove conf/*.yaml
+```
+
+On Windows, close X-Plane before updating or uninstalling so `hcbravo.xpl` is not locked.
+
 ## Aircraft Profile Configuration Format
 
 Configuration files are YAML files a **MUST** have a `.yaml` extension.
