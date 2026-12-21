@@ -45,6 +45,10 @@ sed -e "s/@HCBRAVO_VERSION@/$VERSION/g" \
     -e "s/@HCBRAVO_VERSION_NUMERIC@/$VERSION_NUMERIC/g" \
     "$SCRIPT_DIR/Info.plist.in" > "$APP_DIR/Contents/Info.plist"
 
+if [[ -f "$SCRIPT_DIR/hcbravo.icns" ]]; then
+    cp "$SCRIPT_DIR/hcbravo.icns" "$APP_DIR/Contents/Resources/hcbravo.icns"
+fi
+
 if [[ -f "$REPO_ROOT/LICENSE.md" ]]; then
     cp "$REPO_ROOT/LICENSE.md" "$APP_DIR/Contents/Resources/LICENSE.md"
 fi

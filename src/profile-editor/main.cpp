@@ -6,6 +6,16 @@
 #include <string_view>
 
 #include <GLFW/glfw3.h>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <GLFW/glfw3native.h>
+#endif
 #include <imgui.h>
 #include <backends/imgui_impl_glfw.h>
 #include <backends/imgui_impl_opengl3.h>
@@ -53,6 +63,19 @@ int main(int argc, char ** argv) {
         glfwTerminate();
         return 1;
     }
+#ifdef _WIN32
+    if(HWND hwnd = glfwGetWin32Window(window)) {
+        HINSTANCE instance = GetModuleHandleW(nullptr);
+        if(HANDLE big = LoadImageW(instance, MAKEINTRESOURCEW(101), IMAGE_ICON,
+                                   GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), LR_DEFAULTCOLOR)) {
+            SendMessageW(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(big));
+        }
+        if(HANDLE small = LoadImageW(instance, MAKEINTRESOURCEW(101), IMAGE_ICON,
+                                     GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR)) {
+            SendMessageW(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(small));
+        }
+    }
+#endif
     glfwMakeContextCurrent(window);
     glfwSwapInterval(1);
 

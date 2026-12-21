@@ -88,6 +88,7 @@ function(hcbravo_add_windows_version_resource target description filename)
         set(HCBRAVO_RC_NAME "${target}")
         set(HCBRAVO_RC_DESCRIPTION "${description}")
         set(HCBRAVO_RC_FILENAME "${filename}")
+        set(HCBRAVO_RC_ICON "${PROJECT_SOURCE_DIR}/packaging/windows/hcbravo.ico")
         set(rc_file "${PROJECT_BINARY_DIR}/generated/${target}.rc")
         configure_file("${PROJECT_SOURCE_DIR}/packaging/windows/version.rc.in" "${rc_file}" @ONLY)
         target_sources(${target} PRIVATE "${rc_file}")
@@ -169,14 +170,6 @@ if(HCBRAVO_CPACK_GENERATOR STREQUAL "DEB")
     set(CPACK_DEB_COMPONENT_INSTALL ON)
     set(CPACK_COMPONENTS_GROUPING ALL_COMPONENTS_IN_ONE)
     set(CPACK_COMPONENTS_ALL app tools payload)
-    set(CPACK_DEBIAN_PACKAGE_NAME "hcbravo")
-    set(CPACK_DEBIAN_PACKAGE_MAINTAINER "HCBravo contributors")
-    set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
-    set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
-    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
-    set(CPACK_DEBIAN_FILE_NAME "DEB-DEFAULT")
-    # Debian versions use ~ for pre-release suffixes instead of -.
-    string(REPLACE "-" "~" CPACK_DEBIAN_PACKAGE_VERSION "${HCBRAVO_VERSION}")
 else()
     set(CPACK_PACKAGE_FILE_NAME "hcbravo")
     set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY OFF)
@@ -186,4 +179,48 @@ else()
         set(CPACK_COMPONENTS_ALL xplane_plugin)
     endif()
 endif()
+
+if(UNIX AND NOT APPLE)
+    set(CPACK_DEBIAN_PACKAGE_NAME "hcbravo")
+    set(CPACK_DEBIAN_PACKAGE_MAINTAINER "HCBravo contributors")
+    set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
+    set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+    set(CPACK_DEBIAN_FILE_NAME "DEB-DEFAULT")
+    # Debian versions use ~ for pre-release suffixes instead of -.
+    string(REPLACE "-" "~" CPACK_DEBIAN_PACKAGE_VERSION "${HCBRAVO_VERSION}")
+endif()
 include(CPack)
+
+if(HCBRAVO_BUILD_PLUGIN AND HCBRAVO_BUILD_PROFILE_EDITOR)
+    set(installer_extra_args "")
+    if(WIN32)
+        find_program(HCBRAVO_ISCC_EXECUTABLE NAMES iscc ISCC
+            HINTS
+                "C:/Program Files (x86)/Inno Setup 6"
+                "$ENV{LOCALAPPDATA}/Programs/Inno Setup 6"
+        )
+        if(HCBRAVO_ISCC_EXECUTABLE)
+            list(APPEND installer_extra_args "-DISCC_EXECUTABLE=${HCBRAVO_ISCC_EXECUTABLE}")
+        endif()
+    elseif(UNIX AND NOT APPLE)
+        find_program(HCBRAVO_APPIMAGETOOL_EXECUTABLE NAMES appimagetool appimagetool-x86_64.AppImage)
+        if(HCBRAVO_APPIMAGETOOL_EXECUTABLE)
+            list(APPEND installer_extra_args "-DAPPIMAGETOOL_EXECUTABLE=${HCBRAVO_APPIMAGETOOL_EXECUTABLE}")
+        endif()
+    endif()
+
+    add_custom_target(installer
+        COMMAND "${CMAKE_COMMAND}"
+            "-DBUILD_DIR=${PROJECT_BINARY_DIR}"
+            "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
+            "-DBUILD_CONFIG=$<CONFIG>"
+            "-DHCBRAVO_VERSION=${HCBRAVO_VERSION}"
+            "-DCMAKE_CPACK_COMMAND=${CMAKE_CPACK_COMMAND}"
+            ${installer_extra_args}
+            -P "${PROJECT_SOURCE_DIR}/cmake/package-installer.cmake"
+        DEPENDS hcbravo hcbravo-profile-editor hcbravo-install hcbravo-validate
+        USES_TERMINAL
+        COMMENT "Staging components and building native OS installer(s)"
+    )
+endif()

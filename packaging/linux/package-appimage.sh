@@ -28,7 +28,7 @@ mkdir -p "$APPDIR/usr/bin" \
          "$APPDIR/usr/lib" \
          "$APPDIR/usr/share/hcbravo" \
          "$APPDIR/usr/share/applications" \
-         "$APPDIR/usr/share/icons/hicolor/scalable/apps" \
+         "$APPDIR/usr/share/icons/hicolor/512x512/apps" \
          "$OUTPUT_DIR"
 
 cp "$STAGE_DIR/bin/hcbravo-profile-editor" "$APPDIR/usr/bin/"
@@ -37,8 +37,8 @@ cp "$STAGE_DIR/bin/hcbravo-validate" "$APPDIR/usr/bin/"
 cp -R "$STAGE_DIR/share/hcbravo/payload" "$APPDIR/usr/share/hcbravo/payload"
 cp "$SCRIPT_DIR/hcbravo-profile-editor.desktop" "$APPDIR/usr/share/applications/hcbravo-profile-editor.desktop"
 cp "$SCRIPT_DIR/hcbravo-profile-editor.desktop" "$APPDIR/hcbravo-profile-editor.desktop"
-cp "$SCRIPT_DIR/hcbravo.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/hcbravo.svg"
-cp "$SCRIPT_DIR/hcbravo.svg" "$APPDIR/hcbravo.svg"
+cp "$SCRIPT_DIR/hcbravo.png" "$APPDIR/usr/share/icons/hicolor/512x512/apps/hcbravo.png"
+cp "$SCRIPT_DIR/hcbravo.png" "$APPDIR/hcbravo.png"
 
 if [[ -d "$STAGE_DIR/share/licenses" ]]; then
     mkdir -p "$APPDIR/usr/share/licenses"

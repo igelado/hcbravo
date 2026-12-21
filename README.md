@@ -59,6 +59,19 @@ hcbravo-install --uninstall --remove-configs              # Also remove conf/*.y
 
 On Windows, close X-Plane before updating or uninstalling so `hcbravo.xpl` is not locked.
 
+### Building Native Installers Locally
+
+When configured with both `-DHCBRAVO_BUILD_PLUGIN=ON` and `-DHCBRAVO_BUILD_PROFILE_EDITOR=ON`,
+you can stage the app, CLI tools, and plugin payload and build the native OS installer(s) in
+one step:
+
+```sh
+cmake --build build/release --target installer
+```
+
+Output is written to `build/release/dist/` (requires Inno Setup `ISCC.exe` on Windows;
+`hdiutil`/`pkgbuild`/`productbuild` on macOS; `cpack` and optional `appimagetool` on Linux).
+
 ## Aircraft Profile Configuration Format
 
 Configuration files are YAML files a **MUST** have a `.yaml` extension.

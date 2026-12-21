@@ -16,6 +16,9 @@ if(WIN32)
 elseif(APPLE AND HCBRAVO_OSX_BUNDLE)
     set(hcbravo_plist "${PROJECT_BINARY_DIR}/generated/Info.plist")
     configure_file("${PROJECT_SOURCE_DIR}/packaging/macos/Info.plist.in" "${hcbravo_plist}" @ONLY)
+    set(hcbravo_icns "${PROJECT_SOURCE_DIR}/packaging/macos/hcbravo.icns")
+    set_source_files_properties("${hcbravo_icns}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    target_sources(hcbravo-profile-editor PRIVATE "${hcbravo_icns}")
     set_target_properties(hcbravo-profile-editor PROPERTIES
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_INFO_PLIST "${hcbravo_plist}"
@@ -60,7 +63,7 @@ else()
     install(FILES "${PROJECT_SOURCE_DIR}/packaging/linux/hcbravo-profile-editor.desktop"
         DESTINATION "share/applications"
         COMPONENT app)
-    install(FILES "${PROJECT_SOURCE_DIR}/packaging/linux/hcbravo.svg"
-        DESTINATION "share/icons/hicolor/scalable/apps"
+    install(FILES "${PROJECT_SOURCE_DIR}/packaging/linux/hcbravo.png"
+        DESTINATION "share/icons/hicolor/512x512/apps"
         COMPONENT app)
 endif()

@@ -188,15 +188,23 @@ jobs:
         BUILD_OUTPUT_DIR: ${{ steps.strings.outputs.build-output-dir }}
         HCBRAVO_VERSION: ${{ inputs.version }}
       run: |
-        $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+        $iscc = Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+        if (-not $iscc) {
+          $candidates = @(
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+            (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe")
+          )
+          $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+        }
         if (-not $iscc) {
           choco install innosetup --no-progress -y
-          $env:Path += ";C:\Program Files (x86)\Inno Setup 6"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
         }
         $stageDir = Join-Path $env:BUILD_OUTPUT_DIR "installer-stage"
         $distDir = Join-Path $env:BUILD_OUTPUT_DIR "dist"
         New-Item -ItemType Directory -Force -Path $distDir | Out-Null
-        iscc "/DVersion=$env:HCBRAVO_VERSION" "/DStageDir=$stageDir" "/DOutputDir=$distDir" "packaging\windows\hcbravo.iss"
+        & $iscc "/DVersion=$env:HCBRAVO_VERSION" "/DStageDir=$stageDir" "/DOutputDir=$distDir" "packaging\windows\hcbravo.iss"
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     - name: Build macOS installers (.dmg and .pkg)
