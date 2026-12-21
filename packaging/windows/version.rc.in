@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: LGPL-2.1-only
+#include <windows.h>
+
+101 ICON "@HCBRAVO_RC_ICON@"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION @HCBRAVO_VERSION_MAJOR@,@HCBRAVO_VERSION_MINOR@,@HCBRAVO_VERSION_PATCH@,0
+ PRODUCTVERSION @HCBRAVO_VERSION_MAJOR@,@HCBRAVO_VERSION_MINOR@,@HCBRAVO_VERSION_PATCH@,0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "HCBravo"
+            VALUE "FileDescription", "@HCBRAVO_RC_DESCRIPTION@"
+            VALUE "FileVersion", "@HCBRAVO_VERSION@"
+            VALUE "InternalName", "@HCBRAVO_RC_NAME@"
+            VALUE "OriginalFilename", "@HCBRAVO_RC_FILENAME@"
+            VALUE "ProductName", "HCBravo"
+            VALUE "ProductVersion", "@HCBRAVO_VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

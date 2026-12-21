@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 //
-// src/conf.cpp
+// src/common/conf.cpp
 // XPlane Plugin for HoneyComb Bravo Throttle Controller
 //
 // Copyright (C) 2005 Isaac Gelado
@@ -462,9 +462,9 @@ gear_signals::build(const YAML::Node & node)
     if(!validate_map_keys(node, "Gear signals", {"safe", "unsafe"})) {
         return std::unexpected(0);
     }
-    auto safe = conf::build<value>(node, "safe");
+    auto safe = value::build(node["safe"]);
     if(safe.has_value() == false) return std::unexpected(safe.error());
-    auto unsafe = conf::build<value>(node, "unsafe");
+    auto unsafe = value::build(node["unsafe"]);
     if(unsafe.has_value() == false) return std::unexpected(unsafe.error());
 
     return gear_signals(std::move(safe.value()), std::move(unsafe.value()));
@@ -550,9 +550,6 @@ annunciator::build(const YAML::Node & node)
     );
 }
 
-// Largest accepted configuration file; the bundled ones are a few KiB.
-static constexpr std::uintmax_t max_configuration_size = 1024 * 1024;
-
 // Records whether a document uses anchors or aliases. Aliases let a tiny file
 // expand into an enormous tree ("billion laughs"), and no bundled configuration
 // needs them, so they are rejected before the real parse.
@@ -579,28 +576,43 @@ private:
 };
 }
 
-std::expected<configuration, int>
-configuration::read(const std::string & path)
+static
+std::string
+path_to_utf8(const std::filesystem::path & path)
 {
+    const auto text = path.u8string();
+    return std::string(reinterpret_cast<const char *>(text.data()), text.size());
+}
+
+std::expected<configuration, int>
+configuration::read(const std::string & path, YAML::Node * document)
+{
+    return read_file(std::filesystem::path(path), document);
+}
+
+std::expected<configuration, int>
+configuration::read_file(const std::filesystem::path & path, YAML::Node * document)
+{
+    const auto path_text = path_to_utf8(path);
     try {
 #if !defined(NDEBUG)
         if(logger::diagnostics::enabled(logger::diagnostic_category::configuration))
-            logger::debug() << "[Configuration debug] Loading YAML File " << path;
+            logger::debug() << "[Configuration debug] Loading YAML File " << path_text;
 #endif
         std::error_code size_error;
         const auto size = std::filesystem::file_size(path, size_error);
         if(size_error) {
-            logger::info() << "Cannot read configuration file '" << path << "': " << size_error.message();
+            logger::info() << "Cannot read configuration file '" << path_text << "': " << size_error.message();
             return std::unexpected(0);
         }
-        if(size > max_configuration_size) {
-            logger::info() << "Configuration file '" << path << "' is " << size
-                     << " bytes, larger than the " << max_configuration_size << " byte limit";
+        if(size > max_file_size) {
+            logger::info() << "Configuration file '" << path_text << "' is " << size
+                     << " bytes, larger than the " << max_file_size << " byte limit";
             return std::unexpected(0);
         }
         std::ifstream file(path, std::ios::binary);
         if(!file) {
-            logger::info() << "Cannot open configuration file '" << path << "'";
+            logger::info() << "Cannot open configuration file '" << path_text << "'";
             return std::unexpected(0);
         }
         std::ostringstream contents;
@@ -613,7 +625,7 @@ configuration::read(const std::string & path)
             anchor_detector detector;
             while(!detector.found && parser.HandleNextDocument(detector)) {}
             if(detector.found) {
-                logger::info() << "Configuration '" << path << "' uses YAML anchors or aliases"
+                logger::info() << "Configuration '" << path_text << "' uses YAML anchors or aliases"
                          << yaml_location(detector.where) << ", which are not supported";
                 return std::unexpected(0);
             }
@@ -621,7 +633,7 @@ configuration::read(const std::string & path)
 
         YAML::Node node = YAML::Load(text);
 
-        if(!validate_map_keys(node, "Configuration '" + path + "'", {
+        if(!validate_map_keys(node, "Configuration '" + path_text + "'", {
             "name", "aircrafts", "models", "system", "autopilot", "annunciator"
         })) {
             return std::unexpected(0);
@@ -629,13 +641,13 @@ configuration::read(const std::string & path)
 
         const auto name_node = node["name"];
         if(!name_node || !name_node.IsScalar()) {
-            logger::info() << "Configuration '" << path << "' requires a scalar name"
+            logger::info() << "Configuration '" << path_text << "' requires a scalar name"
                      << yaml_location(node);
             return std::unexpected(0);
         }
         auto name = name_node.as<std::string>();
         if(name.empty()) {
-            logger::info() << "Configuration '" << path << "' name cannot be empty"
+            logger::info() << "Configuration '" << path_text << "' name cannot be empty"
                      << yaml_location(name_node);
             return std::unexpected(0);
         }
@@ -666,6 +678,7 @@ configuration::read(const std::string & path)
         auto annunciator = conf::build_optional<conf::annunciator>(node, "annunciator");
         if(annunciator.has_value() == false) return std::unexpected(annunciator.error());   
 
+        if(document != nullptr) *document = node;
         return configuration(
             std::move(name), std::move(aircrafts.value()),
             std::move(models.value()), std::move(system.value()),
@@ -673,11 +686,11 @@ configuration::read(const std::string & path)
         );
     }
     catch(const YAML::Exception & ex) {
-        logger::info() << "Failed to parse YAML file '" << path << "'"
+        logger::info() << "Failed to parse YAML file '" << path_text << "'"
                  << yaml_location(ex.mark) << ": " << ex.what();
     }
     catch(const std::exception & ex) {
-        logger::info() << "Failed to load YAML file '" << path << "': " << ex.what();
+        logger::info() << "Failed to load YAML file '" << path_text << "': " << ex.what();
     }
     return std::unexpected(0);
 }

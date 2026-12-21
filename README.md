@@ -20,6 +20,58 @@ this plugin uses YAML configuration files to define different profiles for knobs
 so adding support for a new aircraft is as straightforward as adding a new configuration
 file into the `conf` directory of the plugin.
 
+## Installation
+
+Pre-built installers are published on GitHub Releases for Windows, macOS (universal), and
+Linux. Each installer ships **HCBravo Profile Editor**, the `hcbravo-validate` and
+`hcbravo-install` CLI tools, and the bundled X-Plane 12 plugin payload.
+
+- **Windows**: Run `HCBravo-Setup-<version>-win64.exe`. The wizard installs the app and CLI
+  tools (optionally adding them to `PATH`) and offers an optional step to install the plugin
+  into your auto-detected X-Plane 12 folder immediately.
+- **macOS**: Open `HCBravo-<version>-macos-universal.pkg` to install
+  `HCBravo Profile Editor.app` into `/Applications` and link `hcbravo-install` and
+  `hcbravo-validate` into `/usr/local/bin`. Alternatively, drag the app from the `.dmg` into
+  `/Applications`.
+- **Linux**: Run `HCBravo-<version>-linux-x86_64.AppImage` directly, or install
+  `hcbravo_<version>_amd64.deb` with `sudo apt install ./hcbravo_<version>_amd64.deb`.
+- **Manual ZIP**: Download `hcbravo-v<version>.zip` and extract `Resources/` and `Output/`
+  into your top-level X-Plane 12 directory.
+
+### Installing or Updating the X-Plane 12 Plugin
+
+From **HCBravo Profile Editor**, click **Install / Update X-Plane Plugin...** to pick an
+auto-detected X-Plane 12 installation (or browse to one manually), install or update the
+plugin, or uninstall it. Modified bundled `.yaml` and `.prf` files are preserved by default.
+
+From the command line, use `hcbravo-install`:
+
+```sh
+hcbravo-install --list                                    # Show detected X-Plane 12 installs
+hcbravo-install                                           # Install into the single detected install
+hcbravo-install --xplane-dir "/path/to/X-Plane 12"        # Override auto-detection
+hcbravo-install --all                                     # Update all detected installs
+hcbravo-install --dry-run                                 # Preview changes without modifying files
+hcbravo-install --overwrite-configs                       # Replace modified bundled files (.bak saved)
+hcbravo-install --uninstall                               # Remove plugin binaries (keep conf/*.yaml)
+hcbravo-install --uninstall --remove-configs              # Also remove conf/*.yaml
+```
+
+On Windows, close X-Plane before updating or uninstalling so `hcbravo.xpl` is not locked.
+
+### Building Native Installers Locally
+
+When configured with both `-DHCBRAVO_BUILD_PLUGIN=ON` and `-DHCBRAVO_BUILD_PROFILE_EDITOR=ON`,
+you can stage the app, CLI tools, and plugin payload and build the native OS installer(s) in
+one step:
+
+```sh
+cmake --build build/release --target installer
+```
+
+Output is written to `build/release/dist/` (requires Inno Setup `ISCC.exe` on Windows;
+`hdiutil`/`pkgbuild`/`productbuild` on macOS; `cpack` and optional `appimagetool` on Linux).
+
 ## Aircraft Profile Configuration Format
 
 Configuration files are YAML files a **MUST** have a `.yaml` extension.
@@ -103,8 +155,9 @@ voltage, and thus it can start lighting the Bravo throttle annunciators.
 The `system` map also has an optional `gear` field to define the DataRef used to know the state of the landing gear.
 Obviously, if a given aircraft has fixed gear, this field is not required and the landing gear LEDs will remain off.
 
-The `gear` map requires `left`, `nose`, and `right` entries. Each gear requires
-`safe` and `unsafe` DataRef entries, using the short or long form described above.
+The `gear` map requires `left`, `nose`, and `right` entries. Each gear accepts
+optional `safe` and `unsafe` DataRef entries in either form described above.
+An omitted signal evaluates to false.
 Its LED is green when `safe` is true, red when `safe` is false and `unsafe` is true,
 and off when both are false. Safe takes priority when both are true.
 
@@ -172,9 +225,28 @@ As in the case of the autopilot modes, all DataRefs are interpreted as boolean v
 
  ## Compiling from Source
 
+Source code is organized by host and shared functionality:
+
+- `src/common`: configuration parsing, validation, and logging utilities.
+- `src/common/gui`: the shared ImGui profile editor and embedded font setup.
+- `src/plugin`: X-Plane lifecycle, runtime profiles, commands, and hardware control.
+- `src/plugin/gui`: X-Plane windows, input, and native/OpenGL rendering.
+- `src/profile-editor`: the standalone GLFW application and public DataRef catalog.
+- `tools`: the command-line configuration validator.
+
+Each component defines its own CMake targets. Tests are grouped under
+`tests/common` and `tests/plugin`; simulator and HID test doubles remain in
+`tests/XPSDK` and `tests/HID`.
+
  We use CMake to compile the plugin in all supported Operating Systems.
- CMake downloads X-Plane SDK 4.3.0 and the other build dependencies through CPM
+ The plugin targets X-Plane 12.04 or newer. The profile editor uses native panel
+ graphics when the host provides the SDK 4.4 rendering API (X-Plane 12.4.4+),
+ and automatically uses the OpenGL plugin bridge on older hosts.
+ CMake downloads X-Plane SDK 4.4.0-r1 and the other build dependencies through CPM
  during configuration. The SDK archive is verified against a pinned SHA-256 checksum.
+ New rendering functions are resolved at runtime, so the SDK download does not
+ impose a 12.4.4 runtime requirement. Linux builds also require the OpenGL
+ development package (`libgl1-mesa-dev` on Ubuntu).
  After installing CMake, you only need to configure, build, and pack the project:
  ```
  mkdir build && cd build
@@ -186,6 +258,60 @@ As in the case of the autopilot modes, all DataRefs are interpreted as boolean v
  After running those commands, there should a `hcbravo.zip` file that contains the plugin, configuration files, and joystick profiles.
  You can unzip that archive into the top-level X-Plane 12 installation directory.
 
+
+## Aircraft profile editor
+
+In X-Plane, open **Plugins → HoneyComb Bravo → Edit Aircraft Profiles…**. To
+build and run the same screen without X-Plane or a Bravo, run these commands
+from the repository root:
+
+```sh
+cmake -S . -B build/editor -DHCBRAVO_BUILD_PLUGIN=OFF -DHCBRAVO_BUILD_PROFILE_EDITOR=ON -DBUILD_TESTING=OFF
+cmake --build build/editor
+./build/editor/hcbravo-profile-editor --profiles-dir conf
+```
+
+With a multi-config generator, pass `--config Release` to the build command
+and run the executable from the `Release` subdirectory.
+
+In the standalone editor, use **Browse...** to choose a configuration directory,
+or enter its path and select **Open directory**. The profile list reloads from
+that directory. Save edits before switching: switching closes the current
+profile. The app starts in the current working directory. The `--profiles-dir`
+argument can set another initial directory; invalid initial paths fall back to
+the working directory. Use the **..** control with its parent-folder arrow to go to
+the parent directory. Relative paths such as `..` resolve from the directory
+currently shown in the editor or browser.
+
+Select a badge on the left to open a profile. Each badge shows the first
+ICAO code and aircraft name. Under **Aircraft matches**, add, edit, or remove
+aircraft names and fallback ICAO codes. Both lists need at least one entry.
+**Save** updates the open file. **Make copy** saves the current edits beside
+the open file, prefixes the profile name with “Copy of”, and opens the copy.
+
+X-Plane scans the installed plugin's top-level `conf` directory. Select
+**Reload Aircraft Profiles** from the plugin menu after saving there.
+
+The **Annunciators** section below the aircraft names and ICAO codes lights
+each Bravo label that has a DataRef configured
+in the profile. Hover over a light to see its DataRefs or select it to edit
+its mappings. Each mapping supports an optional array index, inversion,
+and a list of match values.
+
+Select the **GEAR** panel beside the annunciators to edit the left, nose,
+and right mappings together.
+Each light is green when both signals have a DataRef, orange when only Safe
+has one, red when only Unsafe has one, and off when neither has one.
+
+The **Autopilot** panel is below the annunciators. Select a mode button to
+edit its light mappings, or select either dial and choose ALT, VS, HDG, CRS,
+or IAS to edit its value mapping. IAS also needs a Mach indicator DataRef.
+Profiles with autopilot mappings require an **AUTO PILOT** DataRef.
+
+Standalone builds with libcurl download Laminar Research's public DataRef
+catalog in the background. Listed DataRefs appear green. The warnings show
+paths absent from the catalog, which may include custom aircraft and plugin
+DataRefs. The X-Plane plugin checks the running simulator.
 
  ## Testing Configuration Files
 

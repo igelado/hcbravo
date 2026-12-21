@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 //
-// src/conf.h
+// src/common/conf.h
 // XPlane Plugin for HoneyComb Bravo Throttle Controller
 //
 // Copyright (C) 2005 Isaac Gelado
@@ -12,6 +12,8 @@
 
 #include <yaml-cpp/yaml.h>
 
+#include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <expected>
 #include <string>
@@ -480,7 +482,13 @@ public:
 
     static
     std::expected<configuration, int>
-    read(const std::string & path);
+    read(const std::string & path, YAML::Node * document = nullptr);
+
+    static
+    std::expected<configuration, int>
+    read_file(const std::filesystem::path & path, YAML::Node * document = nullptr);
+
+    static constexpr std::uintmax_t max_file_size = 1024 * 1024;
 
     inline
     const std::string &
