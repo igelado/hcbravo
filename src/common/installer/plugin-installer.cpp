@@ -71,7 +71,7 @@ bool is_locked_error(const std::error_code & error) noexcept {
     return error == std::errc::device_or_resource_busy;
 #else
     return error == std::errc::device_or_resource_busy ||
-           error == std::errc::executable_file_busy;
+           error == std::errc::text_file_busy;
 #endif
 }
 
