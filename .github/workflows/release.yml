@@ -137,8 +137,11 @@ jobs:
           cp "${{ github.workspace }}"/profiles/*.prf Output/preferences/
           mkdir -p release
           zip -r "release/hcbravo-v${RELEASE_VERSION}.zip" Resources Output
-          (cd release && sha256sum * > SHA256SUMS)
+          rm -f release/SHA256SUMS
+          (cd release && sha256sum -- *) > SHA256SUMS
+          mv SHA256SUMS release/SHA256SUMS
           ls -lh release/
+          cat release/SHA256SUMS
 
       - name: Create Release Tag
         env:

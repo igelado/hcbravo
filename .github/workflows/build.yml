@@ -232,8 +232,12 @@ jobs:
         HCBRAVO_VERSION: ${{ inputs.version }}
       run: |
         dist_dir="$BUILD_OUTPUT_DIR/dist"
-        mkdir -p "$dist_dir"
-        (cd "$BUILD_OUTPUT_DIR" && cpack -G DEB -B "$dist_dir")
+        cpack_dir="$BUILD_OUTPUT_DIR/cpack-deb"
+        rm -rf "$cpack_dir"
+        mkdir -p "$dist_dir" "$cpack_dir"
+        (cd "$BUILD_OUTPUT_DIR" && cpack -G DEB -B "$cpack_dir")
+        mv "$cpack_dir"/*.deb "$dist_dir/"
+        rm -rf "$cpack_dir"
         # Download pinned appimagetool release for AppImage generation.
         tool_path="$BUILD_OUTPUT_DIR/appimagetool-x86_64.AppImage"
         curl -fsSL -o "$tool_path" \
@@ -243,6 +247,26 @@ jobs:
           "$BUILD_OUTPUT_DIR/installer-stage" \
           "$dist_dir" \
           "$HCBRAVO_VERSION"
+
+    - name: Verify installer artifacts
+      if: ${{ inputs.package-installer == true }}
+      shell: bash
+      env:
+        DIST_DIR: ${{ steps.strings.outputs.build-output-dir }}/dist
+      run: |
+        shopt -s nullglob dotglob
+        entries=("$DIST_DIR"/*)
+        if [[ "${#entries[@]}" -eq 0 ]]; then
+          echo "::error::No installer files found in $DIST_DIR"
+          exit 1
+        fi
+        for entry in "${entries[@]}"; do
+          if [[ ! -f "$entry" || -L "$entry" ]]; then
+            echo "::error::Unexpected non-regular-file entry in installer dist directory: $entry"
+            exit 1
+          fi
+        done
+        ls -lh "$DIST_DIR"
 
     - name: Upload installer artifact
       if: ${{ inputs.package-installer == true }}
