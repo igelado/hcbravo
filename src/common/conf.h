@@ -12,17 +12,25 @@
 
 #include <yaml-cpp/yaml.h>
 
+#include <concepts>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <expected>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace conf {
 
 // Validates profile structure and values without resolving simulator DataRefs.
 std::expected<void, std::string> validate_file(const std::string & path);
+std::expected<void, std::string> validate_path(const std::filesystem::path & path);
+template<typename Path>
+    requires std::same_as<std::remove_cvref_t<Path>, std::filesystem::path>
+inline std::expected<void, std::string> validate_file(const Path & path) {
+    return validate_path(path);
+}
 
 class key {
 protected:
