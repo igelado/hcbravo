@@ -67,10 +67,12 @@ bool directory_selector::browse(const std::filesystem::path & directory) {
 
 bool directory_selector::select(profile_editor & editor, const std::filesystem::path & directory) {
     try {
-        editor.set_directory(resolve_directory_path(directory, editor.directory()));
-        path_ = editor_path_utf8(editor.directory());
-        error_.clear();
-        return true;
+        const bool changed = editor.request_set_directory(
+            resolve_directory_path(directory, editor.directory()),
+            [this, &editor] { sync(editor); });
+        if(changed) sync(editor);
+        else error_.clear();
+        return error_.empty();
     }
     catch(const std::exception & error) {
         error_ = error.what();

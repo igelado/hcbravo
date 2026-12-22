@@ -73,11 +73,12 @@ bool plugin_installer_dialog::browse(const std::filesystem::path & directory) {
 }
 
 bool plugin_installer_dialog::open_conf(profile_editor & editor,
-                                        const std::filesystem::path & conf_dir) {
+                                        const std::filesystem::path & conf_dir,
+                                        const std::function<void()> & on_directory_changed) {
     try {
-        editor.set_directory(conf_dir);
+        const bool changed = editor.request_set_directory(conf_dir, on_directory_changed);
         action_error_.clear();
-        return true;
+        return changed;
     }
     catch(const std::exception & error) {
         action_error_ = error.what();
@@ -85,7 +86,8 @@ bool plugin_installer_dialog::open_conf(profile_editor & editor,
     }
 }
 
-bool plugin_installer_dialog::draw(profile_editor & editor) {
+bool plugin_installer_dialog::draw(profile_editor & editor,
+                                   const std::function<void()> & on_directory_changed) {
     bool directory_changed = false;
 
     if(ImGui::Button("Install / Update X-Plane Plugin...")) {
@@ -183,8 +185,10 @@ bool plugin_installer_dialog::draw(profile_editor & editor) {
         refresh();
         if(report_.ok && open_conf_after_install_) {
             const auto conf_dir = target_path / "Resources" / "plugins" / "hcbravo" / "conf";
-            if(open_conf(editor, conf_dir)) {
+            if(open_conf(editor, conf_dir, on_directory_changed)) {
                 directory_changed = true;
+            } else if(action_error_.empty()) {
+                ImGui::CloseCurrentPopup();
             }
         }
     }
@@ -207,8 +211,10 @@ bool plugin_installer_dialog::draw(profile_editor & editor) {
     if(validation.valid && status.has_configs) {
         ImGui::SameLine();
         if(ImGui::Button("Open conf/ in editor")) {
-            if(open_conf(editor, status.conf_dir)) {
+            if(open_conf(editor, status.conf_dir, on_directory_changed)) {
                 directory_changed = true;
+                ImGui::CloseCurrentPopup();
+            } else if(action_error_.empty()) {
                 ImGui::CloseCurrentPopup();
             }
         }
