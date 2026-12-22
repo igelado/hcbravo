@@ -70,24 +70,34 @@ bool parse_args(int argc, char ** argv, cli_options & opts, std::string & error)
             opts.remove_configs = true;
         }
         else if(arg == "--xplane-dir") {
-            if(i + 1 >= argc) {
+            if(i + 1 >= argc || argv[i + 1][0] == '\0') {
                 error = "Missing value for --xplane-dir.";
                 return false;
             }
             opts.xplane_dirs.push_back(installer::path_from_utf8(argv[++i]));
         }
         else if(arg.starts_with("--xplane-dir=")) {
-            opts.xplane_dirs.push_back(installer::path_from_utf8(arg.substr(13)));
+            const auto value = arg.substr(13);
+            if(value.empty()) {
+                error = "Missing value for --xplane-dir.";
+                return false;
+            }
+            opts.xplane_dirs.push_back(installer::path_from_utf8(value));
         }
         else if(arg == "--payload-dir") {
-            if(i + 1 >= argc) {
+            if(i + 1 >= argc || argv[i + 1][0] == '\0') {
                 error = "Missing value for --payload-dir.";
                 return false;
             }
             opts.payload_dir = installer::path_from_utf8(argv[++i]);
         }
         else if(arg.starts_with("--payload-dir=")) {
-            opts.payload_dir = installer::path_from_utf8(arg.substr(14));
+            const auto value = arg.substr(14);
+            if(value.empty()) {
+                error = "Missing value for --payload-dir.";
+                return false;
+            }
+            opts.payload_dir = installer::path_from_utf8(value);
         }
         else {
             error = "Unknown option: " + std::string(arg);
@@ -97,6 +107,19 @@ bool parse_args(int argc, char ** argv, cli_options & opts, std::string & error)
 
     if(opts.remove_configs && !opts.uninstall) {
         error = "--remove-configs can only be used with --uninstall.";
+        return false;
+    }
+    if(opts.list && (opts.uninstall || opts.all || !opts.xplane_dirs.empty() ||
+                     opts.overwrite_configs || opts.remove_configs || opts.dry_run)) {
+        error = "--list cannot be combined with install or uninstall options.";
+        return false;
+    }
+    if(opts.all && !opts.xplane_dirs.empty()) {
+        error = "--all cannot be combined with --xplane-dir.";
+        return false;
+    }
+    if(opts.uninstall && opts.overwrite_configs) {
+        error = "--overwrite-configs cannot be used with --uninstall.";
         return false;
     }
     return true;
