@@ -72,6 +72,9 @@ elseif(CMAKE_HOST_APPLE)
     endif()
 else()
     if(EXISTS "${BUILD_DIR}/CPackConfig.cmake")
+        set(cpack_dir "${BUILD_DIR}/cpack-deb")
+        file(REMOVE_RECURSE "${cpack_dir}")
+        file(MAKE_DIRECTORY "${cpack_dir}")
         execute_process(
             COMMAND "${CMAKE_CPACK_COMMAND}" --config "${BUILD_DIR}/CPackConfig.cmake"
                 -G DEB
@@ -79,12 +82,18 @@ else()
                 -D "CPACK_DEB_COMPONENT_INSTALL=ON"
                 -D "CPACK_COMPONENTS_GROUPING=ALL_COMPONENTS_IN_ONE"
                 -D "CPACK_COMPONENTS_ALL=app;tools;payload"
-                -B "${dist_dir}"
+                -B "${cpack_dir}"
             RESULT_VARIABLE rc
         )
         if(NOT rc EQUAL 0)
             message(FATAL_ERROR "DEB packaging failed (exit code ${rc})")
         endif()
+        file(GLOB deb_files "${cpack_dir}/*.deb")
+        if(NOT deb_files)
+            message(FATAL_ERROR "DEB packaging succeeded, but no .deb file was found in ${cpack_dir}")
+        endif()
+        file(COPY ${deb_files} DESTINATION "${dist_dir}")
+        file(REMOVE_RECURSE "${cpack_dir}")
     endif()
 
     set(appimagetool "$ENV{APPIMAGETOOL}")
