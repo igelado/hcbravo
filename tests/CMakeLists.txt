@@ -16,6 +16,18 @@ if(HCBRAVO_BUILD_PROFILE_EDITOR)
     target_include_directories(directory-paths-test PRIVATE ${PROJECT_SOURCE_DIR}/src/profile-editor)
     target_link_libraries(directory-paths-test PRIVATE GTest::gtest_main hcbravo-installer)
     gtest_discover_tests(directory-paths-test)
+
+    add_executable(dataref-catalog-test
+        profile-editor/dataref-catalog-test.cpp
+        ${PROJECT_SOURCE_DIR}/src/profile-editor/dataref-catalog.cpp
+    )
+    target_include_directories(dataref-catalog-test PRIVATE ${PROJECT_SOURCE_DIR}/src/profile-editor)
+    target_link_libraries(dataref-catalog-test PRIVATE GTest::gtest_main yaml-cpp::yaml-cpp)
+    if(CURL_FOUND)
+        target_compile_definitions(dataref-catalog-test PRIVATE HCBRAVO_ONLINE_DATAREFS)
+        target_link_libraries(dataref-catalog-test PRIVATE CURL::libcurl)
+    endif()
+    gtest_discover_tests(dataref-catalog-test)
 endif()
 
 add_executable(installer-test common/installer-test.cpp)
