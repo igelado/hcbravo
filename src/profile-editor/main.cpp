@@ -40,7 +40,8 @@ int main(int argc, char ** argv) {
         std::cerr << "Usage: hcbravo-profile-editor [--profiles-dir DIRECTORY] [--version]\n";
         return 2;
     }
-    profile_editor editor(initial_configuration_directory(argc == 3 ? argv[2] : ""));
+    profile_editor editor(initial_configuration_directory(
+        argc == 3 ? editor_path_from_utf8(argv[2]) : std::filesystem::path{}));
     directory_selector directories(editor);
     plugin_installer_dialog installer_dialog;
 

@@ -78,7 +78,7 @@ Configuration files are YAML files a **MUST** have a `.yaml` extension.
 
 ### Configuration File Structure
 
-The YAML file has three compulsory labels (`name`, `models`, `aircrafts`, and `system`) and two optional labels (`autopilot` and `annunciator`).
+The YAML file has four compulsory labels (`name`, `models`, `aircrafts`, and `system`) and two optional labels (`autopilot` and `annunciator`).
 
 The `name` label is a scalar that contains a string with the name of the profile, e.g., `Cessna 172SP`.
 The plugin uses this string to identify the profile, but its value **does not** affect how profiles are selected for a given aircraft.
@@ -200,7 +200,9 @@ The only required label in `modes` is `ap`, which identifies whether the Autopil
 The remaining labels are optional and identifies other potential Autopilot modes that might be armed:
   - `hdg` Heading Mode
   - `nav` Nav Mode (both VOR and GPS)
+  - `apr` Approach mode
   - `rev` Reverse course mode
+  - `alt` Altitude hold mode
   - `vs` Vertical Speed mode
   - `ias` Indicated Air Speed mode (or Flight Level Change)
 
@@ -277,9 +279,10 @@ and run the executable from the `Release` subdirectory.
 In the standalone editor, use **Browse...** to choose a configuration directory,
 or enter its path and select **Open directory**. The profile list reloads from
 that directory. Save edits before switching: switching closes the current
-profile. The app starts in the current working directory. The `--profiles-dir`
-argument can set another initial directory; invalid initial paths fall back to
-the working directory. Use the **..** control with its parent-folder arrow to go to
+profile. When a single X-Plane 12 installation with a `conf` directory is
+detected, the app starts there; otherwise, it starts in the current working
+directory. The `--profiles-dir` argument can set another initial directory;
+invalid initial paths fall back to that default. Use the **..** control with its parent-folder arrow to go to
 the parent directory. Relative paths such as `..` resolve from the directory
 currently shown in the editor or browser.
 
@@ -358,7 +361,7 @@ Diagnostic categories, runtime checks, and detailed log bodies are compiled only
 in Debug builds (`NDEBUG` is not defined). All builds log plugin load/unload and
 aircraft enable/disable transitions, including the aircraft name and the selected
 profile when enabled. Release builds retain errors and configuration warnings;
-the Release menu contains only `Reload Aircraft Profiles`.
+the Release menu contains `Reload Aircraft Profiles` and `Edit Aircraft Profiles...`.
 
 Debug builds add `Reload All Plugins` and two actions under
 `Plugins > HoneyComb Bravo`:
@@ -406,12 +409,12 @@ accepted the report; observing the physical lights still requires the controller
  ## Using the Plugin in XPlane
 
  After installing the plugin, you need to configure HoneyComb Bravo to use the plugin commands for the Autopilot knobs:
-  - `HCBravo/Alt`
+  - `HCBravo/ALT`
   - `HCBravo/VS`
   - `HCBravo/HDG`
   - `HCBravo/CRS`
   - `HCBravo/IAS`
 
 Additonally you need to assign the plugin commands to dial knob in the autopilot panel:
-  - `HCBravo/INC`
-  - `HCBravo/DEC` 
+  - `HCBravo/Inc`
+  - `HCBravo/Dec` 
