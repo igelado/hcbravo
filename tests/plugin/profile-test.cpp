@@ -79,6 +79,58 @@ system:
     EXPECT_EQ(gear.right_state(), profile::gear_state::up);
 }
 
+TEST(profile_test, omitted_gear_safe_or_unsafe_signals_evaluate_to_false)
+{
+    auto source = read_configuration(R"(
+name: Optional Gear Signals Aircraft
+aircrafts: [Optional Gear Signals Aircraft]
+models: [OGEAR]
+system:
+  volts: sim/test/volts
+  gear:
+    left:
+      safe: sim/test/left-safe
+    nose:
+      unsafe: sim/test/nose-unsafe
+    right: {}
+)");
+    ASSERT_TRUE(source.has_value());
+
+    xplm_test::data_refs.clear();
+    xplm_test::data_refs["sim/test/volts"] = {xplmType_Int, true, 1, 1};
+    xplm_test::data_refs["sim/test/left-safe"] = {xplmType_Int, true, 1, 0};
+    xplm_test::data_refs["sim/test/nose-unsafe"] = {xplmType_Int, true, 1, 0};
+
+    auto runtime = profile::configuration::build(source.value());
+    ASSERT_TRUE(runtime.has_value());
+    ASSERT_TRUE(runtime.value()->system().gear().has_value());
+    const auto & gear = runtime.value()->system().gear().value();
+
+    EXPECT_EQ(gear.left_state(), profile::gear_state::up);
+    EXPECT_EQ(gear.nose_state(), profile::gear_state::up);
+    EXPECT_EQ(gear.right_state(), profile::gear_state::up);
+
+    xplm_test::data_refs["sim/test/left-safe"].value = 1;
+    xplm_test::data_refs["sim/test/nose-unsafe"].value = 1;
+    auto active_runtime = profile::configuration::build(source.value());
+    ASSERT_TRUE(active_runtime.has_value());
+    ASSERT_TRUE(active_runtime.value()->system().gear().has_value());
+    const auto & active_gear = active_runtime.value()->system().gear().value();
+
+    EXPECT_EQ(active_gear.left_state(), profile::gear_state::safe);
+    EXPECT_EQ(active_gear.nose_state(), profile::gear_state::unsafe);
+    EXPECT_EQ(active_gear.right_state(), profile::gear_state::up);
+
+#if !defined(NDEBUG)
+    xplm_test::log.clear();
+    active_gear.dump_state();
+    EXPECT_NE(xplm_test::log.find("gear.left.unsafe=unconfigured"), std::string::npos);
+    EXPECT_NE(xplm_test::log.find("gear.nose.safe=unconfigured"), std::string::npos);
+    EXPECT_NE(xplm_test::log.find("gear.right.safe=unconfigured"), std::string::npos);
+    EXPECT_NE(xplm_test::log.find("gear.right.unsafe=unconfigured"), std::string::npos);
+#endif
+}
+
 TEST(profile_test, rejects_values_incompatible_with_discovered_dataref_type)
 {
     auto source = read_configuration(R"(
