@@ -117,6 +117,25 @@ if(NOT EXISTS "${TEST_ROOT}/xp/Resources/plugins/hcbravo/conf/c172.yaml")
     message(FATAL_ERROR "c172.yaml should be preserved on default uninstall")
 endif()
 
+# Unicode / non-ASCII installation path
+set(UNICODE_XP "${TEST_ROOT}/xp-café-日本")
+file(MAKE_DIRECTORY "${UNICODE_XP}/Resources/plugins")
+if(APPLE)
+    file(MAKE_DIRECTORY "${UNICODE_XP}/X-Plane.app")
+elseif(WIN32)
+    file(WRITE "${UNICODE_XP}/X-Plane.exe" "fake")
+else()
+    file(WRITE "${UNICODE_XP}/X-Plane-x86_64" "fake")
+endif()
+execute_process(COMMAND "${HCBRAVO_INSTALL_EXE}" --xplane-dir "${UNICODE_XP}" --payload-dir "${PAYLOAD}"
+    RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "Unicode install failed (rc=${rc}, out=${out}, err=${err})")
+endif()
+if(NOT EXISTS "${UNICODE_XP}/Resources/plugins/hcbravo/${OS_DIR}/hcbravo.xpl")
+    message(FATAL_ERROR "hcbravo.xpl missing after Unicode install")
+endif()
+
 # Cleanup
 file(REMOVE_RECURSE "${TEST_ROOT}")
 message(STATUS "hcbravo-install CLI smoke test passed")
