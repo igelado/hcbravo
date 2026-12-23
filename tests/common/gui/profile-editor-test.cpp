@@ -194,7 +194,7 @@ TEST(ProfileEditorUnsavedGuard, RequestCloseWhenCleanReturnsTrue) {
 TEST(ProfileEditorUnsavedGuard, RequestCloseWaitsForDiscardConfirmation) {
     imgui_context_guard imgui;
     directory_fixture paths;
-    profile_editor editor(paths.second);
+    profile_editor editor(paths.first);
     open_and_dirty_profile(editor, paths.second);
 
     editor.request_close();
@@ -222,7 +222,7 @@ TEST(ProfileEditorUnsavedGuard, RequestCloseWaitsForDiscardConfirmation) {
 TEST(ProfileEditorUnsavedGuard, RequestSetDirectoryWaitsForDiscardConfirmation) {
     imgui_context_guard imgui;
     directory_fixture paths;
-    profile_editor editor(paths.second);
+    profile_editor editor(paths.first);
     open_and_dirty_profile(editor, paths.second);
 
     const auto second_dir = std::filesystem::canonical(paths.second);
@@ -268,7 +268,7 @@ TEST(ProfileEditorUnsavedGuard, RequestSetDirectoryWaitsForDiscardConfirmation) 
 TEST(ProfileEditorUnsavedGuard, RequestCloseReplacesPendingDirectorySwitch) {
     imgui_context_guard imgui;
     directory_fixture paths;
-    profile_editor editor(paths.second);
+    profile_editor editor(paths.first);
     open_and_dirty_profile(editor, paths.second);
 
     int callback_calls = 0;
