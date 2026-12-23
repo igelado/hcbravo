@@ -814,6 +814,67 @@ TEST_F(runtime_test, alt_and_vs_dials_are_clamped_to_sane_bounds) {
     EXPECT_FLOAT_EQ(vs.get(), -9900.0f);
 }
 
+TEST_F(runtime_test, knob_fast_turn_is_disabled_initially_and_reset_on_selector_change) {
+    auto initialized = state::state::init();
+    ASSERT_TRUE(initialized.has_value());
+    initialized.value()->request_load_plane();
+    ASSERT_EQ(xplm_test::tick(), state::state::powered_interval);
+    const auto & dials = initialized.value()->active_plane().value()->autopilot()->dials().value();
+    const auto & alt = dials.alt().value();
+    const auto & heading = dials.heading().value();
+
+    // Default selector is ALT; the very first turn after startup must use the slow step.
+    alt.set(1000.0f);
+    xplm_test::invoke("HCBravo/Inc", xplm_CommandEnd);
+    EXPECT_FLOAT_EQ(alt.get(), 1100.0f);
+    // An immediate second turn on the same dial triggers fast acceleration.
+    xplm_test::invoke("HCBravo/Inc", xplm_CommandEnd);
+    EXPECT_FLOAT_EQ(alt.get(), 2100.0f);
+
+    // Switching selectors resets acceleration so the first HDG click is slow.
+    heading.set(10.0f);
+    xplm_test::invoke("HCBravo/HDG", xplm_CommandBegin);
+    xplm_test::invoke("HCBravo/Inc", xplm_CommandEnd);
+    EXPECT_FLOAT_EQ(heading.get(), 11.0f);
+    xplm_test::invoke("HCBravo/Inc", xplm_CommandEnd);
+    EXPECT_FLOAT_EQ(heading.get(), 21.0f);
+}
+
+TEST_F(runtime_test, ias_dial_steps_by_knots_or_hundredths_of_mach_and_clamps_at_zero) {
+    auto & is_mach = xplm_test::data_refs["sim/cockpit2/autopilot/airspeed_is_mach"];
+    is_mach.value = 0;
+    auto initialized = state::state::init();
+    ASSERT_TRUE(initialized.has_value());
+    initialized.value()->request_load_plane();
+    ASSERT_EQ(xplm_test::tick(), state::state::powered_interval);
+    const auto & ias = initialized.value()->active_plane().value()->autopilot()->dials().value().ias().value();
+
+    ias.set(100.0f);
+    xplm_test::invoke("HCBravo/IAS", xplm_CommandBegin);
+    xplm_test::invoke("HCBravo/Inc", xplm_CommandEnd);
+    EXPECT_FLOAT_EQ(ias.get(), 101.0f);
+    xplm_test::invoke("HCBravo/Inc", xplm_CommandEnd);
+    EXPECT_FLOAT_EQ(ias.get(), 106.0f);
+
+    // Switch to Mach mode and rebind (the test stub snapshots DataRef values at bind time).
+    is_mach.value = 1;
+    initialized.value()->request_load_plane();
+    ASSERT_EQ(xplm_test::tick(), state::state::powered_interval);
+    const auto & mach_ias = initialized.value()->active_plane().value()->autopilot()->dials().value().ias().value();
+    xplm_test::invoke("HCBravo/ALT", xplm_CommandBegin);
+    xplm_test::invoke("HCBravo/IAS", xplm_CommandBegin);
+    mach_ias.set(0.75f);
+    xplm_test::invoke("HCBravo/Inc", xplm_CommandEnd);
+    EXPECT_NEAR(mach_ias.get(), 0.76f, 1e-5f);
+    xplm_test::invoke("HCBravo/Inc", xplm_CommandEnd);
+    EXPECT_NEAR(mach_ias.get(), 0.81f, 1e-5f);
+
+    // Decrement clamps at 0.0f.
+    mach_ias.set(0.005f);
+    xplm_test::invoke("HCBravo/Dec", xplm_CommandEnd);
+    EXPECT_FLOAT_EQ(mach_ias.get(), 0.0f);
+}
+
 TEST_F(runtime_test, reload_pages_through_a_truncated_directory_listing) {
     auto initialized = state::state::init();
     ASSERT_TRUE(initialized.has_value());

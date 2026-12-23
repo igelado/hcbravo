@@ -209,9 +209,10 @@ public:
 };
 
 class gear_signals_data_ref {
-    value_data_ref safe_;
-    value_data_ref unsafe_;
-    gear_signals_data_ref(value_data_ref && safe, value_data_ref && unsafe) noexcept;
+    std::optional<value_data_ref> safe_;
+    std::optional<value_data_ref> unsafe_;
+    gear_signals_data_ref(std::optional<value_data_ref> && safe,
+                          std::optional<value_data_ref> && unsafe) noexcept;
 
 public:
     static std::expected<gear_signals_data_ref, int> build(const conf::gear_signals & signals);

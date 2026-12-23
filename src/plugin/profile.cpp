@@ -466,25 +466,34 @@ autopilot_data_ref::build(const conf::autopilot & autopilot)
     return autopilot_data_ref(std::move(mode.value()), std::move(dials));
 }
 
-gear_signals_data_ref::gear_signals_data_ref(value_data_ref && safe, value_data_ref && unsafe) noexcept :
+gear_signals_data_ref::gear_signals_data_ref(std::optional<value_data_ref> && safe,
+                                             std::optional<value_data_ref> && unsafe) noexcept :
     safe_(std::move(safe)), unsafe_(std::move(unsafe))
 {}
 
 std::expected<gear_signals_data_ref, int>
 gear_signals_data_ref::build(const conf::gear_signals & signals)
 {
-    auto safe = value_data_ref::build(signals.safe());
-    if(!safe) return std::unexpected(safe.error());
-    auto unsafe = value_data_ref::build(signals.unsafe());
-    if(!unsafe) return std::unexpected(unsafe.error());
-    return gear_signals_data_ref(std::move(safe.value()), std::move(unsafe.value()));
+    std::optional<value_data_ref> safe;
+    if(!signals.safe().empty()) {
+        auto bound = value_data_ref::build(signals.safe());
+        if(!bound) return std::unexpected(bound.error());
+        safe.emplace(std::move(bound.value()));
+    }
+    std::optional<value_data_ref> unsafe;
+    if(!signals.unsafe().empty()) {
+        auto bound = value_data_ref::build(signals.unsafe());
+        if(!bound) return std::unexpected(bound.error());
+        unsafe.emplace(std::move(bound.value()));
+    }
+    return gear_signals_data_ref(std::move(safe), std::move(unsafe));
 }
 
 gear_state
 gear_signals_data_ref::state() const noexcept
 {
-    if(safe_.is_set()) return gear_state::safe;
-    if(unsafe_.is_set()) return gear_state::unsafe;
+    if(safe_ && safe_->is_set()) return gear_state::safe;
+    if(unsafe_ && unsafe_->is_set()) return gear_state::unsafe;
     return gear_state::up;
 }
 
@@ -684,8 +693,16 @@ autopilot_data_ref::dump_state() const noexcept
 gear_state
 gear_signals_data_ref::dump_state(const char * label) const noexcept
 {
-    const bool safe = safe_.dump_state((std::string(label) + ".safe").c_str());
-    const bool unsafe = unsafe_.dump_state((std::string(label) + ".unsafe").c_str());
+    bool safe = false;
+    const auto safe_label = std::string(label) + ".safe";
+    if(safe_) safe = safe_->dump_state(safe_label.c_str());
+    else logger::debug() << "[State dump] " << safe_label << "=unconfigured";
+
+    bool unsafe = false;
+    const auto unsafe_label = std::string(label) + ".unsafe";
+    if(unsafe_) unsafe = unsafe_->dump_state(unsafe_label.c_str());
+    else logger::debug() << "[State dump] " << unsafe_label << "=unconfigured";
+
     const auto result = safe ? gear_state::safe : unsafe ? gear_state::unsafe : gear_state::up;
     logger::debug() << "[State dump] " << label << "="
         << (safe ? "green" : unsafe ? "red" : "off") << " (safe takes priority over unsafe)";

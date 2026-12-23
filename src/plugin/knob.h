@@ -79,7 +79,7 @@ private:
         inc_(nullptr),
         dec_(nullptr),
         active_(selector::alt),
-        last_cmd_(std::chrono::steady_clock::now())
+        last_cmd_ {}
     {}
 
 public:
