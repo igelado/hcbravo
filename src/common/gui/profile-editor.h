@@ -40,6 +40,9 @@ class profile_editor {
     double next_dataref_check_ = 0;
     std::filesystem::path source_;
     std::filesystem::path pending_profile_;
+    std::filesystem::path pending_directory_;
+    std::function<void()> pending_directory_callback_;
+    bool pending_close_ = false;
     bool open_discard_popup_ = false;
     struct profile_badge {
         std::filesystem::path path;
@@ -101,7 +104,7 @@ class profile_editor {
     void draw_datarefs(datarefs & mappings, bool compact = false, bool single = false,
                        bool boolean_options = true);
     draft_snapshot current_draft() const;
-    bool has_unsaved_changes() const;
+    void clear_pending_discard();
     static dataref_mapping read_dataref(const conf::key & key);
     YAML::Node serialize_autopilot() const;
     static datarefs read_datarefs(const conf::value & mapping);
@@ -126,6 +129,10 @@ public:
     void set_directory(const std::filesystem::path & directory);
     void set_dataref_lookup(std::function<bool(const char *)> lookup, std::string source,
                             bool dynamic = true);
+    bool has_unsaved_changes() const;
+    void request_close();
+    bool request_set_directory(const std::filesystem::path & directory,
+                               std::function<void()> on_changed = {});
     bool draw(const std::filesystem::path & active_profile = {}, const char * lookup_status = nullptr,
               const std::function<void()> & host_controls = {});
 };
