@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <tuple>
 
 #include <hidapi.h>
@@ -37,15 +38,29 @@ static constexpr std::array diagnostic_menu_entries {
 };
 #endif
 
+namespace {
+
+std::filesystem::path path_from_utf8(std::string_view text) {
+    return std::filesystem::path(std::u8string_view(
+        reinterpret_cast<const char8_t *>(text.data()), text.size()));
+}
+
+std::string path_to_utf8(const std::filesystem::path & path) {
+    const auto text = path.u8string();
+    return std::string(reinterpret_cast<const char *>(text.data()), text.size());
+}
+
+} // namespace
+
 static std::optional<std::filesystem::path>
 profile_directory()
 {
-    char path[256] {};
+    char path[512] {};
     XPLMGetPluginInfo(XPLMGetMyID(), nullptr, path, nullptr, nullptr);
     path[sizeof(path) - 1] = '\0';
     if(path[0] == '\0') return std::nullopt;
     XPLMExtractFileAndPath(path);
-    return std::filesystem::absolute(std::string(path) + "/../conf").lexically_normal();
+    return std::filesystem::absolute(path_from_utf8(path) / ".." / "conf").lexically_normal();
 }
 
 #ifdef HCBRAVO_XPLANE_EDITOR
@@ -473,14 +488,14 @@ state::reload()
     }
     const auto & config_file_path = *directory;
 #if !defined(NDEBUG)
-    if(logger::diagnostics::enabled(logger::diagnostic_category::configuration)) logger::debug() << "[Configuration debug] Reading Configurations from " << config_file_path;
+    if(logger::diagnostics::enabled(logger::diagnostic_category::configuration)) logger::debug() << "[Configuration debug] Reading Configurations from " << path_to_utf8(config_file_path);
 #endif
     int index = 0;
     int total_conf_files = 0;
     do {
         int file_count = 0;
         int directory_status = XPLMGetDirectoryContents(
-            config_file_path.string().c_str(),  index, files_buffer, FILES_BUFFER_SIZE,
+            path_to_utf8(config_file_path).c_str(), index, files_buffer, FILES_BUFFER_SIZE,
             files_indexes, FILES_INDEX_SIZE, &total_conf_files, &file_count
         );
         // A status of 0 means the listing did not fit in the buffers; the rest is
@@ -491,15 +506,15 @@ state::reload()
 #endif
         for(auto n = 0; n < file_count; ++n) {
             if(files_indexes[n] == nullptr) continue;
-            auto config_file = config_file_path / std::string(files_indexes[n]);
+            auto config_file = config_file_path / path_from_utf8(files_indexes[n]);
 #if !defined(NDEBUG)
-            if(logger::diagnostics::enabled(logger::diagnostic_category::configuration)) logger::debug() << "[Configuration debug] Found " << config_file << " in configuration file ( " << config_file.extension() << ")";
+            if(logger::diagnostics::enabled(logger::diagnostic_category::configuration)) logger::debug() << "[Configuration debug] Found " << path_to_utf8(config_file) << " in configuration file ( " << path_to_utf8(config_file.extension()) << ")";
 #endif
             if(config_file.extension() != ".yaml") continue;
 #if !defined(NDEBUG)
-            if(logger::diagnostics::enabled(logger::diagnostic_category::configuration)) logger::debug() << "[Configuration debug] Reading " << config_file;
+            if(logger::diagnostics::enabled(logger::diagnostic_category::configuration)) logger::debug() << "[Configuration debug] Reading " << path_to_utf8(config_file);
 #endif
-            auto parsed = conf::configuration::read(config_file.string());
+            auto parsed = conf::configuration::read_file(config_file);
             if(parsed.has_value()) {
                 auto configuration = std::make_shared<configuration_entry>(
                     std::move(parsed.value()), config_file.filename());

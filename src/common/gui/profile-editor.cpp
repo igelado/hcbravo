@@ -459,12 +459,21 @@ void profile_editor::draw_autopilot() {
     ImGui::PopID();
 }
 
-void profile_editor::set_directory(const std::filesystem::path & directory) {
+namespace {
+
+std::filesystem::path canonical_directory(const std::filesystem::path & directory) {
     if(directory.empty()) throw std::runtime_error("Choose a configuration directory.");
     const auto resolved = std::filesystem::canonical(directory);
     if(!std::filesystem::is_directory(resolved)) {
         throw std::runtime_error("The selected path is not a directory.");
     }
+    return resolved;
+}
+
+} // namespace
+
+void profile_editor::set_directory(const std::filesystem::path & directory) {
+    const auto resolved = canonical_directory(directory);
     std::error_code error;
     if(std::filesystem::canonical(directory_, error) == resolved && !error) return;
 
@@ -478,6 +487,37 @@ void profile_editor::set_directory(const std::filesystem::path & directory) {
     next.dataref_lookup_dynamic_ = dataref_lookup_dynamic_;
     next.annunciator_font_ = annunciator_font_;
     *this = std::move(next);
+}
+
+bool profile_editor::request_set_directory(const std::filesystem::path & directory,
+                                           std::function<void()> on_changed) {
+    const auto resolved = canonical_directory(directory);
+    std::error_code error;
+    if(std::filesystem::canonical(directory_, error) == resolved && !error) return true;
+    if(!has_unsaved_changes()) {
+        set_directory(resolved);
+        if(on_changed) on_changed();
+        return true;
+    }
+    clear_pending_discard();
+    pending_directory_ = resolved;
+    pending_directory_callback_ = std::move(on_changed);
+    open_discard_popup_ = true;
+    return false;
+}
+
+void profile_editor::request_close() {
+    clear_pending_discard();
+    pending_close_ = true;
+    if(has_unsaved_changes()) open_discard_popup_ = true;
+}
+
+void profile_editor::clear_pending_discard() {
+    pending_profile_.clear();
+    pending_directory_.clear();
+    pending_directory_callback_ = {};
+    pending_close_ = false;
+    open_discard_popup_ = false;
 }
 
 void profile_editor::refresh_profiles() {
@@ -549,6 +589,7 @@ void profile_editor::draw_profile_list(const std::filesystem::path & active_prof
         ImGui::PopID();
         if(selected && profile.path != source_) {
             if(has_unsaved_changes()) {
+                clear_pending_discard();
                 pending_profile_ = profile.path;
                 open_discard_popup_ = true;
             } else {
@@ -837,7 +878,7 @@ bool profile_editor::draw(const std::filesystem::path & active_profile, const ch
             ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
         ImGui::TextUnformatted("Aircraft Profile Editor");
         ImGui::SameLine();
-        close = ImGui::SmallButton("Close");
+        if(ImGui::SmallButton("Close")) request_close();
         if(host_controls) host_controls();
         ImGui::Separator();
         const float sidebar_width = std::min(220.0f, ImGui::GetContentRegionAvail().x * 0.34f);
@@ -917,29 +958,64 @@ bool profile_editor::draw(const std::filesystem::path & active_profile, const ch
             ImGui::EndChild();
         }
         ImGui::EndChild();
+        if(pending_close_) {
+            if(!has_unsaved_changes()) {
+                clear_pending_discard();
+                close = true;
+            } else if(!ImGui::IsPopupOpen("Discard unsaved changes?")) {
+                open_discard_popup_ = true;
+            }
+        }
         if(open_discard_popup_) {
             ImGui::OpenPopup("Discard unsaved changes?");
             open_discard_popup_ = false;
         }
+        ImGui::SetNextWindowSizeConstraints(ImVec2(420.0f, 0.0f), ImVec2(640.0f, 400.0f));
         if(ImGui::BeginPopupModal("Discard unsaved changes?", nullptr,
                                   ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
-            ImGui::TextWrapped("Discard unsaved changes to %s and open %s?",
-                               editor_generic_path_utf8(source_).c_str(),
-                               editor_generic_path_utf8(pending_profile_).c_str());
+            const auto current = editor_generic_path_utf8(source_);
+            if(pending_close_) {
+                ImGui::TextWrapped("Discard unsaved changes to %s and close the editor?",
+                                   current.c_str());
+            } else if(!pending_directory_.empty()) {
+                ImGui::TextWrapped("Discard unsaved changes to %s and switch to %s?",
+                                   current.c_str(),
+                                   editor_generic_path_utf8(pending_directory_).c_str());
+            } else {
+                ImGui::TextWrapped("Discard unsaved changes to %s and open %s?",
+                                   current.c_str(),
+                                   editor_generic_path_utf8(pending_profile_).c_str());
+            }
             if(ImGui::Button("Discard changes")) {
-                const auto next_profile = std::move(pending_profile_);
-                pending_profile_.clear();
-                try {
-                    open(next_profile);
-                }
-                catch(const std::exception & error) {
-                    message_ = error.what();
+                if(pending_close_) {
+                    clear_pending_discard();
+                    close = true;
+                } else if(!pending_directory_.empty()) {
+                    const auto next_directory = std::move(pending_directory_);
+                    auto on_changed = std::move(pending_directory_callback_);
+                    clear_pending_discard();
+                    try {
+                        set_directory(next_directory);
+                        if(on_changed) on_changed();
+                    }
+                    catch(const std::exception & error) {
+                        message_ = error.what();
+                    }
+                } else {
+                    const auto next_profile = std::move(pending_profile_);
+                    clear_pending_discard();
+                    try {
+                        open(next_profile);
+                    }
+                    catch(const std::exception & error) {
+                        message_ = error.what();
+                    }
                 }
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
             if(ImGui::Button("Cancel")) {
-                pending_profile_.clear();
+                clear_pending_discard();
                 ImGui::CloseCurrentPopup();
             }
             ImGui::EndPopup();

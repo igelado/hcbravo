@@ -40,7 +40,8 @@ int main(int argc, char ** argv) {
         std::cerr << "Usage: hcbravo-profile-editor [--profiles-dir DIRECTORY] [--version]\n";
         return 2;
     }
-    profile_editor editor(initial_configuration_directory(argc == 3 ? argv[2] : ""));
+    profile_editor editor(initial_configuration_directory(
+        argc == 3 ? editor_path_from_utf8(argv[2]) : std::filesystem::path{}));
     directory_selector directories(editor);
     plugin_installer_dialog installer_dialog;
 
@@ -94,8 +95,13 @@ int main(int argc, char ** argv) {
         catalog = std::async(std::launch::async, download_dataref_catalog, cancel_catalog.get_token());
         lookup_status = "Loading the public X-Plane DataRef catalog...";
     }
-    while(!glfwWindowShouldClose(window)) {
+    for(;;) {
         glfwPollEvents();
+        if(glfwWindowShouldClose(window)) {
+            if(!editor.has_unsaved_changes()) break;
+            glfwSetWindowShouldClose(window, GLFW_FALSE);
+            editor.request_close();
+        }
         if(catalog.valid() && catalog.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
             try {
                 editor.set_dataref_lookup([paths = catalog.get()](const char * path) {
@@ -117,12 +123,14 @@ int main(int argc, char ** argv) {
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
-        if(editor.draw({}, lookup_status.c_str(), [&] {
+        const bool close_editor = editor.draw({}, lookup_status.c_str(), [&] {
             directories.draw(editor);
-            if(installer_dialog.draw(editor)) directories.sync(editor);
-        }))
-            glfwSetWindowShouldClose(window, true);
+            if(installer_dialog.draw(editor, [&] { directories.sync(editor); })) {
+                directories.sync(editor);
+            }
+        });
         ImGui::Render();
+        if(close_editor) break;
 
         glViewport(0, 0, fb_width, fb_height);
         glClearColor(0.08f, 0.08f, 0.08f, 1.0f);

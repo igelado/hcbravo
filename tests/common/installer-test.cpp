@@ -262,3 +262,61 @@ TEST(PluginInstaller, UninstallPreservesUserFilesByDefaultAndRemovesConfigsWhenR
     EXPECT_FALSE(std::filesystem::exists(user_yaml));
     EXPECT_TRUE(std::filesystem::exists(user_prf));
 }
+
+TEST(PluginInstaller, UninstallRemoveConfigsDeletesYamlBackupsAndEmptyPluginDirs) {
+    temp_dir tmp;
+    const auto xp = create_fake_xplane(tmp.path() / "xp");
+    const auto payload_v1 = create_fake_payload(tmp.path() / "payload-v1", "xpl-v1", "name: v1\n");
+    const auto payload_v2 = create_fake_payload(tmp.path() / "payload-v2", "xpl-v2", "name: v2\n");
+
+    ASSERT_TRUE(installer::install_plugin(xp, payload_v1).ok);
+
+    const auto plugin_dir = xp / "Resources" / "plugins" / "hcbravo";
+    const auto conf_dir = plugin_dir / "conf";
+    const auto user_yaml = conf_dir / "c172.yaml";
+    const auto backup_yaml = conf_dir / "c172.yaml.bak";
+    write_file(user_yaml, "name: user-edited\n");
+
+    installer::install_options upgrade_opts;
+    upgrade_opts.overwrite_configs = true;
+    upgrade_opts.backup_overwritten = true;
+    ASSERT_TRUE(installer::install_plugin(xp, payload_v2, upgrade_opts).ok);
+    ASSERT_TRUE(std::filesystem::exists(backup_yaml));
+
+    installer::install_options uninstall_opts;
+    uninstall_opts.remove_configs = true;
+    const auto report = installer::uninstall_plugin(xp, payload_v2, uninstall_opts);
+    ASSERT_TRUE(report.ok);
+    EXPECT_FALSE(std::filesystem::exists(user_yaml));
+    EXPECT_FALSE(std::filesystem::exists(backup_yaml));
+    EXPECT_FALSE(std::filesystem::exists(conf_dir));
+    EXPECT_FALSE(std::filesystem::exists(plugin_dir));
+}
+
+TEST(PluginInstaller, InstallRejectsDanglingSymlinkInDryRunAndRealMode) {
+    temp_dir tmp;
+    const auto xp = create_fake_xplane(tmp.path() / "xp");
+    const auto payload = create_fake_payload(tmp.path() / "payload");
+
+    const auto dest = xp / "Resources" / "plugins" / "hcbravo" /
+                      installer::platform_plugin_subdir() / "hcbravo.xpl";
+    std::filesystem::create_directories(dest.parent_path());
+
+    std::error_code ec;
+    std::filesystem::create_symlink(tmp.path() / "does-not-exist", dest, ec);
+    if(ec) {
+        GTEST_SKIP() << "create_symlink unavailable: " << ec.message();
+    }
+
+    installer::install_options dry_opts;
+    dry_opts.dry_run = true;
+    const auto dry_report = installer::install_plugin(xp, payload, dry_opts);
+    EXPECT_FALSE(dry_report.ok);
+    ASSERT_FALSE(dry_report.errors.empty());
+    EXPECT_NE(dry_report.errors.front().find("not a regular file"), std::string::npos);
+
+    const auto real_report = installer::install_plugin(xp, payload);
+    EXPECT_FALSE(real_report.ok);
+    ASSERT_FALSE(real_report.errors.empty());
+    EXPECT_NE(real_report.errors.front().find("not a regular file"), std::string::npos);
+}

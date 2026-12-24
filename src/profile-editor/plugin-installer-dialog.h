@@ -6,6 +6,7 @@
 #include "xplane-discovery.h"
 
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -30,9 +31,10 @@ class plugin_installer_dialog {
 
     void refresh();
     bool browse(const std::filesystem::path & directory);
-    bool open_conf(profile_editor & editor, const std::filesystem::path & conf_dir);
+    bool open_conf(profile_editor & editor, const std::filesystem::path & conf_dir,
+                   const std::function<void()> & on_directory_changed);
 
 public:
     // Draws the trigger button and popup modal. Returns true if the editor's directory changed.
-    bool draw(profile_editor & editor);
+    bool draw(profile_editor & editor, const std::function<void()> & on_directory_changed = {});
 };

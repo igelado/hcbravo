@@ -26,6 +26,12 @@ std::expected<void, std::string> validate_file(const std::string & path) {
     return {};
 }
 
+std::expected<void, std::string> validate_path(const std::filesystem::path & path) {
+    const auto result = configuration::read_file(path);
+    if(!result) return std::unexpected("invalid configuration (see parser diagnostics)");
+    return {};
+}
+
 static
 std::string
 yaml_location(const YAML::Mark & mark)
@@ -587,7 +593,8 @@ path_to_utf8(const std::filesystem::path & path)
 std::expected<configuration, int>
 configuration::read(const std::string & path, YAML::Node * document)
 {
-    return read_file(std::filesystem::path(path), document);
+    return read_file(std::filesystem::path(std::u8string_view(
+        reinterpret_cast<const char8_t *>(path.data()), path.size())), document);
 }
 
 std::expected<configuration, int>

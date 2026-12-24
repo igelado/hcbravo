@@ -4,6 +4,17 @@
 #include "plugin-installer.h"
 #include "xplane-discovery.h"
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <shellapi.h>
+#endif
+
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -70,24 +81,34 @@ bool parse_args(int argc, char ** argv, cli_options & opts, std::string & error)
             opts.remove_configs = true;
         }
         else if(arg == "--xplane-dir") {
-            if(i + 1 >= argc) {
+            if(i + 1 >= argc || argv[i + 1][0] == '\0') {
                 error = "Missing value for --xplane-dir.";
                 return false;
             }
             opts.xplane_dirs.push_back(installer::path_from_utf8(argv[++i]));
         }
         else if(arg.starts_with("--xplane-dir=")) {
-            opts.xplane_dirs.push_back(installer::path_from_utf8(arg.substr(13)));
+            const auto value = arg.substr(13);
+            if(value.empty()) {
+                error = "Missing value for --xplane-dir.";
+                return false;
+            }
+            opts.xplane_dirs.push_back(installer::path_from_utf8(value));
         }
         else if(arg == "--payload-dir") {
-            if(i + 1 >= argc) {
+            if(i + 1 >= argc || argv[i + 1][0] == '\0') {
                 error = "Missing value for --payload-dir.";
                 return false;
             }
             opts.payload_dir = installer::path_from_utf8(argv[++i]);
         }
         else if(arg.starts_with("--payload-dir=")) {
-            opts.payload_dir = installer::path_from_utf8(arg.substr(14));
+            const auto value = arg.substr(14);
+            if(value.empty()) {
+                error = "Missing value for --payload-dir.";
+                return false;
+            }
+            opts.payload_dir = installer::path_from_utf8(value);
         }
         else {
             error = "Unknown option: " + std::string(arg);
@@ -97,6 +118,19 @@ bool parse_args(int argc, char ** argv, cli_options & opts, std::string & error)
 
     if(opts.remove_configs && !opts.uninstall) {
         error = "--remove-configs can only be used with --uninstall.";
+        return false;
+    }
+    if(opts.list && (opts.uninstall || opts.all || !opts.xplane_dirs.empty() ||
+                     opts.overwrite_configs || opts.remove_configs || opts.dry_run)) {
+        error = "--list cannot be combined with install or uninstall options.";
+        return false;
+    }
+    if(opts.all && !opts.xplane_dirs.empty()) {
+        error = "--all cannot be combined with --xplane-dir.";
+        return false;
+    }
+    if(opts.uninstall && opts.overwrite_configs) {
+        error = "--overwrite-configs cannot be used with --uninstall.";
         return false;
     }
     return true;
@@ -161,6 +195,29 @@ void print_report(const std::filesystem::path & target,
 } // namespace
 
 int main(int argc, char ** argv) {
+#ifdef _WIN32
+    std::vector<std::string> utf8_args;
+    std::vector<char *> utf8_argv;
+    int wargc = 0;
+    if(LPWSTR * wargv = CommandLineToArgvW(GetCommandLineW(), &wargc)) {
+        utf8_args.reserve(static_cast<size_t>(wargc));
+        utf8_argv.reserve(static_cast<size_t>(wargc) + 1);
+        for(int i = 0; i < wargc; ++i) {
+            const int size = WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, nullptr, 0, nullptr, nullptr);
+            std::string arg;
+            if(size > 1) {
+                arg.resize(static_cast<size_t>(size - 1));
+                WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, arg.data(), size, nullptr, nullptr);
+            }
+            utf8_args.push_back(std::move(arg));
+        }
+        LocalFree(wargv);
+        for(auto & arg : utf8_args) utf8_argv.push_back(arg.data());
+        utf8_argv.push_back(nullptr);
+        argc = wargc;
+        argv = utf8_argv.data();
+    }
+#endif
     cli_options opts;
     std::string parse_error;
     if(!parse_args(argc, argv, opts, parse_error)) {
