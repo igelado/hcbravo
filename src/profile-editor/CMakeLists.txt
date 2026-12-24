@@ -60,8 +60,11 @@ else()
         RUNTIME DESTINATION "${HCBRAVO_INSTALL_BIN_DIR}"
         COMPONENT app
     )
-    install(FILES "${PROJECT_SOURCE_DIR}/packaging/linux/hcbravo-profile-editor.desktop"
+    install(FILES "${PROJECT_SOURCE_DIR}/packaging/linux/org.hcbravo.profile-editor.desktop"
         DESTINATION "share/applications"
+        COMPONENT app)
+    install(FILES "${PROJECT_SOURCE_DIR}/packaging/linux/org.hcbravo.profile-editor.appdata.xml"
+        DESTINATION "share/metainfo"
         COMPONENT app)
     install(FILES "${PROJECT_SOURCE_DIR}/packaging/linux/hcbravo.png"
         DESTINATION "share/icons/hicolor/512x512/apps"

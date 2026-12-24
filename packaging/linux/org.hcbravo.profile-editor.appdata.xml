@@ -12,7 +12,10 @@
       or updating the HCBravo X-Plane 12 plugin.
     </p>
   </description>
-  <launchable type="desktop-id">hcbravo-profile-editor.desktop</launchable>
+  <launchable type="desktop-id">org.hcbravo.profile-editor.desktop</launchable>
   <url type="homepage">https://github.com/igelado/hcbravo</url>
+  <provides>
+    <binary>hcbravo-profile-editor</binary>
+  </provides>
   <content_rating type="oars-1.1" />
 </component>
