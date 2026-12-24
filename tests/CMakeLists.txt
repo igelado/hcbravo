@@ -7,6 +7,17 @@
 
 
 CPMAddPackage("gh:google/googletest@1.17.0")
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    include(CheckCXXCompilerFlag)
+    check_cxx_compiler_flag("-Wcharacter-conversion" HCBRAVO_HAS_WCHARACTER_CONVERSION)
+    if(HCBRAVO_HAS_WCHARACTER_CONVERSION)
+        foreach(gtest_target IN ITEMS gtest gtest_main gmock gmock_main)
+            if(TARGET ${gtest_target})
+                target_compile_options(${gtest_target} PRIVATE -Wno-character-conversion)
+            endif()
+        endforeach()
+    endif()
+endif()
 
 include(GoogleTest)
 include(CTest)

@@ -144,7 +144,7 @@ state::menu_handler(void * _this, void * item) noexcept
 }
 
 float
-state::flight_iteration(float call, float iter, int counter, void * _this) noexcept
+state::flight_iteration([[maybe_unused]] float call, [[maybe_unused]] float iter, [[maybe_unused]] int counter, void * _this) noexcept
 {
     state * self = reinterpret_cast<state *>(_this);
     if(self == nullptr) return 0;
