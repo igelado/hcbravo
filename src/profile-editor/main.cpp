@@ -89,8 +89,12 @@ int main(int argc, char ** argv) {
 
     dataref_catalog_runtime catalog_runtime;
     std::stop_source cancel_catalog;
-    auto catalog = std::async(std::launch::async, download_dataref_catalog, cancel_catalog.get_token());
-    std::string lookup_status = "Loading the public X-Plane DataRef catalog...";
+    std::future<std::unordered_set<std::string>> catalog;
+    std::string lookup_status = "Online DataRef lookup unavailable.";
+    if(catalog_runtime.initialized()) {
+        catalog = std::async(std::launch::async, download_dataref_catalog, cancel_catalog.get_token());
+        lookup_status = "Loading the public X-Plane DataRef catalog...";
+    }
     for(;;) {
         glfwPollEvents();
         if(glfwWindowShouldClose(window)) {

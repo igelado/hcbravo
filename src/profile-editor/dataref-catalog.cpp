@@ -2,15 +2,36 @@
 #include "dataref-catalog.h"
 
 #include <stdexcept>
+#include <utility>
+
+#include <yaml-cpp/yaml.h>
 
 #ifdef HCBRAVO_ONLINE_DATAREFS
 #include <memory>
 
 #include <curl/curl.h>
-#include <yaml-cpp/yaml.h>
+#endif
 
 namespace {
 
+void collect_paths(const YAML::Node & entry, std::unordered_set<std::string> & paths, int depth, std::stop_token stop) {
+    if(stop.stop_requested()) throw std::runtime_error("Catalog download cancelled.");
+    if(depth > 40 || !entry.IsMap()) throw std::runtime_error("Unexpected DataRef catalog format.");
+    const auto children = entry["children"];
+    const bool has_children = children && !children.IsNull();
+    if(has_children) {
+        if(!children.IsSequence()) throw std::runtime_error("Unexpected DataRef catalog format.");
+        for(const auto & child : children) collect_paths(child, paths, depth + 1, stop);
+    }
+    if(const auto name = entry["name"]; name && name.IsScalar()) {
+        auto value = name.as<std::string>();
+        if(!value.empty() && (!has_children || children.size() == 0 || value.find('/') != std::string::npos)) {
+            paths.insert(std::move(value));
+        }
+    }
+}
+
+#ifdef HCBRAVO_ONLINE_DATAREFS
 size_t append_response(char * data, size_t size, size_t count, void * context) noexcept {
     constexpr size_t limit = 12 * 1024 * 1024;
     auto & response = *static_cast<std::string *>(context);
@@ -28,19 +49,9 @@ size_t append_response(char * data, size_t size, size_t count, void * context) n
 int cancel_download(void * context, curl_off_t, curl_off_t, curl_off_t, curl_off_t) noexcept {
     return static_cast<const std::stop_token *>(context)->stop_requested() ? 1 : 0;
 }
-
-void collect_paths(const YAML::Node & entry, std::unordered_set<std::string> & paths, int depth) {
-    if(depth > 40 || !entry.IsMap()) throw std::runtime_error("Unexpected DataRef catalog format.");
-    if(const auto children = entry["children"]) {
-        if(!children.IsSequence()) throw std::runtime_error("Unexpected DataRef catalog format.");
-        for(const auto & child : children) collect_paths(child, paths, depth + 1);
-    } else if(const auto name = entry["name"]; name.IsScalar()) {
-        paths.insert(name.as<std::string>());
-    }
-}
+#endif
 
 } // namespace
-#endif
 
 dataref_catalog_runtime::dataref_catalog_runtime() noexcept {
 #ifdef HCBRAVO_ONLINE_DATAREFS
@@ -52,6 +63,19 @@ dataref_catalog_runtime::~dataref_catalog_runtime() noexcept {
 #ifdef HCBRAVO_ONLINE_DATAREFS
     if(initialized_) curl_global_cleanup();
 #endif
+}
+
+std::unordered_set<std::string> parse_dataref_catalog(std::string_view content, std::stop_token stop) {
+    if(stop.stop_requested()) throw std::runtime_error("Catalog download cancelled.");
+    const auto document = YAML::Load(std::string(content));
+    if(!document.IsMap()) throw std::runtime_error("Unexpected DataRef catalog format.");
+    const auto drefs = document["drefs"];
+    if(!drefs || !drefs.IsMap()) throw std::runtime_error("Unexpected DataRef catalog format.");
+
+    std::unordered_set<std::string> paths;
+    collect_paths(drefs, paths, 0, stop);
+    if(paths.empty()) throw std::runtime_error("The DataRef catalog is empty.");
+    return paths;
 }
 
 std::unordered_set<std::string> download_dataref_catalog(std::stop_token stop) {
@@ -74,12 +98,9 @@ std::unordered_set<std::string> download_dataref_catalog(std::stop_token stop) {
     curl_easy_setopt(request.get(), CURLOPT_XFERINFODATA, &stop);
     const auto result = curl_easy_perform(request.get());
     if(result != CURLE_OK) throw std::runtime_error(curl_easy_strerror(result));
+    if(stop.stop_requested()) throw std::runtime_error("Catalog download cancelled.");
 
-    const auto document = YAML::Load(response);
-    std::unordered_set<std::string> paths;
-    collect_paths(document["drefs"], paths, 0);
-    if(paths.empty()) throw std::runtime_error("The DataRef catalog is empty.");
-    return paths;
+    return parse_dataref_catalog(response, stop);
 #else
     (void)stop;
     throw std::runtime_error("This build has no libcurl support.");
