@@ -28,6 +28,7 @@ mkdir -p "$APPDIR/usr/bin" \
          "$APPDIR/usr/lib" \
          "$APPDIR/usr/share/hcbravo" \
          "$APPDIR/usr/share/applications" \
+         "$APPDIR/usr/share/metainfo" \
          "$APPDIR/usr/share/icons/hicolor/512x512/apps" \
          "$OUTPUT_DIR"
 
@@ -37,6 +38,7 @@ cp "$STAGE_DIR/bin/hcbravo-validate" "$APPDIR/usr/bin/"
 cp -R "$STAGE_DIR/share/hcbravo/payload" "$APPDIR/usr/share/hcbravo/payload"
 cp "$SCRIPT_DIR/hcbravo-profile-editor.desktop" "$APPDIR/usr/share/applications/hcbravo-profile-editor.desktop"
 cp "$SCRIPT_DIR/hcbravo-profile-editor.desktop" "$APPDIR/hcbravo-profile-editor.desktop"
+cp "$SCRIPT_DIR/hcbravo-profile-editor.metainfo.xml" "$APPDIR/usr/share/metainfo/hcbravo-profile-editor.metainfo.xml"
 cp "$SCRIPT_DIR/hcbravo.png" "$APPDIR/usr/share/icons/hicolor/512x512/apps/hcbravo.png"
 cp "$SCRIPT_DIR/hcbravo.png" "$APPDIR/hcbravo.png"
 
