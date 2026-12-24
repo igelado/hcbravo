@@ -46,6 +46,7 @@ permissions:
 jobs:
   build:
     runs-on: ${{ inputs.os }}
+    timeout-minutes: 20
 
     steps:
     - name: Checkout
