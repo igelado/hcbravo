@@ -264,7 +264,9 @@ install_report install_plugin(const std::filesystem::path & xplane_dir,
         const auto dest = xplane_dir / item.relative;
 
         std::error_code error;
-        const bool exists = std::filesystem::exists(dest, error);
+        const auto status = std::filesystem::symlink_status(dest, error);
+        const bool exists = std::filesystem::status_known(status) &&
+                            status.type() != std::filesystem::file_type::not_found;
         if(exists && !std::filesystem::is_regular_file(dest, error)) {
             report.errors.push_back("Destination exists and is not a regular file: " +
                                     path_to_utf8(dest));
@@ -353,8 +355,11 @@ install_report uninstall_plugin(const std::filesystem::path & xplane_dir,
             for(const auto & entry : std::filesystem::directory_iterator(conf_dir, error)) {
                 if(error) break;
                 std::error_code file_error;
-                if(entry.is_regular_file(file_error) && entry.path().extension() == ".yaml") {
-                    conf_files.push_back(conf_rel / entry.path().filename());
+                const auto path = entry.path();
+                const bool is_yaml = path.extension() == ".yaml";
+                const bool is_yaml_bak = path.extension() == ".bak" && path.stem().extension() == ".yaml";
+                if(entry.is_regular_file(file_error) && (is_yaml || is_yaml_bak)) {
+                    conf_files.push_back(conf_rel / path.filename());
                 }
             }
             std::sort(conf_files.begin(), conf_files.end());
@@ -367,7 +372,16 @@ install_report uninstall_plugin(const std::filesystem::path & xplane_dir,
     for(const auto & rel : targets) {
         const auto full = xplane_dir / rel;
         std::error_code error;
-        if(!std::filesystem::exists(full, error)) continue;
+        const auto status = std::filesystem::symlink_status(full, error);
+        if(!std::filesystem::status_known(status) ||
+           status.type() == std::filesystem::file_type::not_found) {
+            continue;
+        }
+        if(status.type() == std::filesystem::file_type::directory) {
+            report.errors.push_back("Refusing to remove directory where file was expected: " +
+                                    path_to_utf8(full));
+            continue;
+        }
         if(!options.dry_run) {
             std::filesystem::remove(full, error);
             if(error) {

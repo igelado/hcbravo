@@ -52,6 +52,36 @@ if(NOT rc EQUAL 2)
     message(FATAL_ERROR "Expected exit code 2 for --remove-configs without --uninstall, got ${rc}")
 endif()
 
+# Invalid empty --payload-dir=
+execute_process(COMMAND "${HCBRAVO_INSTALL_EXE}" --payload-dir= RESULT_VARIABLE rc)
+if(NOT rc EQUAL 2)
+    message(FATAL_ERROR "Expected exit code 2 for --payload-dir=, got ${rc}")
+endif()
+
+# Invalid empty --xplane-dir=
+execute_process(COMMAND "${HCBRAVO_INSTALL_EXE}" --xplane-dir= RESULT_VARIABLE rc)
+if(NOT rc EQUAL 2)
+    message(FATAL_ERROR "Expected exit code 2 for --xplane-dir=, got ${rc}")
+endif()
+
+# Invalid --list --uninstall
+execute_process(COMMAND "${HCBRAVO_INSTALL_EXE}" --list --uninstall RESULT_VARIABLE rc)
+if(NOT rc EQUAL 2)
+    message(FATAL_ERROR "Expected exit code 2 for --list --uninstall, got ${rc}")
+endif()
+
+# Invalid --all --xplane-dir
+execute_process(COMMAND "${HCBRAVO_INSTALL_EXE}" --all --xplane-dir "${TEST_ROOT}/xp" RESULT_VARIABLE rc)
+if(NOT rc EQUAL 2)
+    message(FATAL_ERROR "Expected exit code 2 for --all --xplane-dir, got ${rc}")
+endif()
+
+# Invalid --uninstall --overwrite-configs
+execute_process(COMMAND "${HCBRAVO_INSTALL_EXE}" --uninstall --overwrite-configs RESULT_VARIABLE rc)
+if(NOT rc EQUAL 2)
+    message(FATAL_ERROR "Expected exit code 2 for --uninstall --overwrite-configs, got ${rc}")
+endif()
+
 # --dry-run leaves destination untouched
 execute_process(COMMAND "${HCBRAVO_INSTALL_EXE}" --xplane-dir "${TEST_ROOT}/xp" --payload-dir "${PAYLOAD}" --dry-run
     RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
