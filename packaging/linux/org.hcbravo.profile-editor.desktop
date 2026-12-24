@@ -5,4 +5,4 @@ Comment=Edit HoneyComb Bravo Throttle aircraft profiles and manage the X-Plane 1
 Exec=hcbravo-profile-editor
 Icon=hcbravo
 Terminal=false
-Categories=Utility;Game;
+Categories=Utility;

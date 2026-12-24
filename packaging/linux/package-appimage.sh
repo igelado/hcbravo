@@ -28,6 +28,7 @@ mkdir -p "$APPDIR/usr/bin" \
          "$APPDIR/usr/lib" \
          "$APPDIR/usr/share/hcbravo" \
          "$APPDIR/usr/share/applications" \
+         "$APPDIR/usr/share/metainfo" \
          "$APPDIR/usr/share/icons/hicolor/512x512/apps" \
          "$OUTPUT_DIR"
 
@@ -35,8 +36,9 @@ cp "$STAGE_DIR/bin/hcbravo-profile-editor" "$APPDIR/usr/bin/"
 cp "$STAGE_DIR/bin/hcbravo-install" "$APPDIR/usr/bin/"
 cp "$STAGE_DIR/bin/hcbravo-validate" "$APPDIR/usr/bin/"
 cp -R "$STAGE_DIR/share/hcbravo/payload" "$APPDIR/usr/share/hcbravo/payload"
-cp "$SCRIPT_DIR/hcbravo-profile-editor.desktop" "$APPDIR/usr/share/applications/hcbravo-profile-editor.desktop"
-cp "$SCRIPT_DIR/hcbravo-profile-editor.desktop" "$APPDIR/hcbravo-profile-editor.desktop"
+cp "$SCRIPT_DIR/org.hcbravo.profile-editor.desktop" "$APPDIR/usr/share/applications/org.hcbravo.profile-editor.desktop"
+cp "$SCRIPT_DIR/org.hcbravo.profile-editor.desktop" "$APPDIR/org.hcbravo.profile-editor.desktop"
+cp "$SCRIPT_DIR/org.hcbravo.profile-editor.appdata.xml" "$APPDIR/usr/share/metainfo/org.hcbravo.profile-editor.appdata.xml"
 cp "$SCRIPT_DIR/hcbravo.png" "$APPDIR/usr/share/icons/hicolor/512x512/apps/hcbravo.png"
 cp "$SCRIPT_DIR/hcbravo.png" "$APPDIR/hcbravo.png"
 

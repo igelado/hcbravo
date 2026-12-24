@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.hcbravo.profile-editor</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LGPL-2.1-only</project_license>
+  <name>HCBravo Profile Editor</name>
+  <summary>Edit HoneyComb Bravo Throttle aircraft profiles and manage the X-Plane 12 plugin</summary>
+  <description>
+    <p>
+      HCBravo Profile Editor provides a graphical interface for editing HoneyComb Bravo
+      Throttle Controller YAML aircraft profiles, validating configurations, and installing
+      or updating the HCBravo X-Plane 12 plugin.
+    </p>
+  </description>
+  <launchable type="desktop-id">org.hcbravo.profile-editor.desktop</launchable>
+  <url type="homepage">https://github.com/igelado/hcbravo</url>
+  <provides>
+    <binary>hcbravo-profile-editor</binary>
+  </provides>
+  <content_rating type="oars-1.1" />
+</component>

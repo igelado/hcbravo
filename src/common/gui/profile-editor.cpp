@@ -803,14 +803,15 @@ namespace {
 
 bool write_new_profile(const std::filesystem::path & path, const std::string & contents) {
 #ifdef _WIN32
-    auto * file = _wfopen(path.c_str(), L"wbx");
+    std::FILE * file = nullptr;
+    const errno_t open_error = _wfopen_s(&file, path.c_str(), L"wbx");
 #else
     auto * file = std::fopen(path.c_str(), "wbx");
+    const int open_error = file == nullptr ? errno : 0;
 #endif
     if(file == nullptr) {
-        const auto error = errno;
-        if(error == EEXIST) return false;
-        throw std::system_error(error, std::generic_category(), "Could not create " + editor_path_utf8(path));
+        if(open_error == EEXIST) return false;
+        throw std::system_error(open_error, std::generic_category(), "Could not create " + editor_path_utf8(path));
     }
     const bool written = std::fwrite(contents.data(), 1, contents.size(), file) == contents.size();
     const bool closed = std::fclose(file) == 0;

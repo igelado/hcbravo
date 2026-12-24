@@ -123,39 +123,39 @@ public:
 };
 
 // Upper button bar LEDs
-static const led_id LED_AP_HDG = { 0, 0 };
-static const led_id LED_AP_NAV = { 0, 1 };
-static const led_id LED_AP_APR = { 0, 2 };
-static const led_id LED_AP_REV = { 0, 3 };
-static const led_id LED_AP_ALT = { 0, 4 };
-static const led_id LED_AP_VS =  { 0, 5 };
-static const led_id LED_AP_IAS = { 0, 6 };
+static constexpr led_id LED_AP_HDG = { uint8_t{0}, uint8_t{0} };
+static constexpr led_id LED_AP_NAV = { uint8_t{0}, uint8_t{1} };
+static constexpr led_id LED_AP_APR = { uint8_t{0}, uint8_t{2} };
+static constexpr led_id LED_AP_REV = { uint8_t{0}, uint8_t{3} };
+static constexpr led_id LED_AP_ALT = { uint8_t{0}, uint8_t{4} };
+static constexpr led_id LED_AP_VS =  { uint8_t{0}, uint8_t{5} };
+static constexpr led_id LED_AP_IAS = { uint8_t{0}, uint8_t{6} };
 
-static const led_id LED_AP =     { 0, 7 };
+static constexpr led_id LED_AP =     { uint8_t{0}, uint8_t{7} };
 
 // Landing Gear LEDs
-static const led_id LED_LDG_L_GREEN = { 1, 0 };
-static const led_id LED_LDG_L_RED =   { 1, 1 };
-static const led_id LED_LDG_N_GREEN = { 1, 2 };
-static const led_id LED_LDG_N_RED =   { 1, 3 };
-static const led_id LED_LDG_R_GREEN = { 1, 4 };
-static const led_id LED_LDG_R_RED =   { 1, 5 };
+static constexpr led_id LED_LDG_L_GREEN = { uint8_t{1}, uint8_t{0} };
+static constexpr led_id LED_LDG_L_RED =   { uint8_t{1}, uint8_t{1} };
+static constexpr led_id LED_LDG_N_GREEN = { uint8_t{1}, uint8_t{2} };
+static constexpr led_id LED_LDG_N_RED =   { uint8_t{1}, uint8_t{3} };
+static constexpr led_id LED_LDG_R_GREEN = { uint8_t{1}, uint8_t{4} };
+static constexpr led_id LED_LDG_R_RED =   { uint8_t{1}, uint8_t{5} };
 
 // Status LEDs
-static const led_id LED_ANC_MSTR_WARN = { 1, 6 };
-static const led_id LED_ANC_ENG_FIRE  = { 1, 7 };
-static const led_id LED_ANC_OIL       = { 2, 0 };
-static const led_id LED_ANC_FUEL      = { 2, 1 };
-static const led_id LED_ANC_ANTI_ICE  = { 2, 2 };
-static const led_id LED_ANC_STARTER   = { 2, 3 };
-static const led_id LED_ANC_APU       = { 2, 4 };
-static const led_id LED_ANC_MSTR_CTN  = { 2, 5 };
-static const led_id LED_ANC_VACUUM    = { 2, 6 };
-static const led_id LED_ANC_HYD       = { 2, 7 };
-static const led_id LED_ANC_AUX_FUEL  = { 3, 0 };
-static const led_id LED_ANC_PRK_BRK   = { 3, 1 };
-static const led_id LED_ANC_VOLTS     = { 3, 2 };
-static const led_id LED_ANC_DOOR      = { 3, 3 };
+static constexpr led_id LED_ANC_MSTR_WARN = { uint8_t{1}, uint8_t{6} };
+static constexpr led_id LED_ANC_ENG_FIRE  = { uint8_t{1}, uint8_t{7} };
+static constexpr led_id LED_ANC_OIL       = { uint8_t{2}, uint8_t{0} };
+static constexpr led_id LED_ANC_FUEL      = { uint8_t{2}, uint8_t{1} };
+static constexpr led_id LED_ANC_ANTI_ICE  = { uint8_t{2}, uint8_t{2} };
+static constexpr led_id LED_ANC_STARTER   = { uint8_t{2}, uint8_t{3} };
+static constexpr led_id LED_ANC_APU       = { uint8_t{2}, uint8_t{4} };
+static constexpr led_id LED_ANC_MSTR_CTN  = { uint8_t{2}, uint8_t{5} };
+static constexpr led_id LED_ANC_VACUUM    = { uint8_t{2}, uint8_t{6} };
+static constexpr led_id LED_ANC_HYD       = { uint8_t{2}, uint8_t{7} };
+static constexpr led_id LED_ANC_AUX_FUEL  = { uint8_t{3}, uint8_t{0} };
+static constexpr led_id LED_ANC_PRK_BRK   = { uint8_t{3}, uint8_t{1} };
+static constexpr led_id LED_ANC_VOLTS     = { uint8_t{3}, uint8_t{2} };
+static constexpr led_id LED_ANC_DOOR      = { uint8_t{3}, uint8_t{3} };
 
 
 
