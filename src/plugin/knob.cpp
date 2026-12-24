@@ -71,7 +71,7 @@ normalize_heading(float value) noexcept
 
 
 int
-commands::ap_knob_select(XPLMCommandRef cmd, XPLMCommandPhase phase, void * ref) noexcept
+commands::ap_knob_select(XPLMCommandRef cmd, [[maybe_unused]] XPLMCommandPhase phase, void * ref) noexcept
 {
     commands * self = reinterpret_cast<commands *>(ref);
 
@@ -217,7 +217,7 @@ commands::ap_knob_update(void * ref) noexcept
 }
 
 int
-commands::ap_knob_up(XPLMCommandRef cmd, XPLMCommandPhase phase, void * ref) noexcept
+commands::ap_knob_up([[maybe_unused]] XPLMCommandRef cmd, XPLMCommandPhase phase, void * ref) noexcept
 {
     if(phase != xplm_CommandEnd) return 0;
     return ap_knob_update<dir::inc>(ref);
@@ -225,7 +225,7 @@ commands::ap_knob_up(XPLMCommandRef cmd, XPLMCommandPhase phase, void * ref) noe
  
 
 int
-commands::ap_knob_down(XPLMCommandRef cmd, XPLMCommandPhase phase, void * ref) noexcept
+commands::ap_knob_down([[maybe_unused]] XPLMCommandRef cmd, XPLMCommandPhase phase, void * ref) noexcept
 {
     if(phase != xplm_CommandEnd) return 0;
     return ap_knob_update<dir::dec>(ref);
