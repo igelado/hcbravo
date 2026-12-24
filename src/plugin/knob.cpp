@@ -75,22 +75,27 @@ commands::ap_knob_select(XPLMCommandRef cmd, XPLMCommandPhase phase, void * ref)
 {
     commands * self = reinterpret_cast<commands *>(ref);
 
+    selector next;
     if(cmd == self->sel_alt_) {
-        self->active_ = selector::alt;
+        next = selector::alt;
     }
     else if(cmd == self->sel_vs_) {
-        self->active_ = selector::vs;
+        next = selector::vs;
     }
     else if(cmd == self->sel_hdg_) {
-        self->active_ = selector::hdg;
+        next = selector::hdg;
     }
     else if(cmd == self->sel_crs_) {
-        self->active_ = selector::crs;
+        next = selector::crs;
     }
     else if(cmd == self->sel_ias_) {
-        self->active_ = selector::ias;
+        next = selector::ias;
     }
     else { return 1; }
+    if(next != self->active_) {
+        self->active_ = next;
+        self->last_cmd_ = {};
+    }
 #if !defined(NDEBUG)
     if(phase == xplm_CommandBegin && logger::diagnostics::enabled(logger::diagnostic_category::knobs))
         logger::debug() << "[Knob debug] Selected " << selector_name(self->active_);
@@ -195,7 +200,7 @@ commands::ap_knob_update(void * ref) noexcept
                 dials.ias().value().get() + 
                     ((dials.ias().value().unit() == profile::airspeed_unit::Knots) ?
                         get_update_value<selector::ias, Dir>(fast) : 
-                        get_update_value<selector::ias, Dir>(fast) * 0.1f)
+                        get_update_value<selector::ias, Dir>(fast) * 0.01f)
                 )
             );
             break;

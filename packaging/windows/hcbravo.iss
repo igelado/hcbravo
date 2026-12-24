@@ -50,8 +50,8 @@ Name: "{group}\{cm:UninstallProgram,HCBravo}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\HCBravo Profile Editor"; Filename: "{app}\hcbravo-profile-editor.exe"; Tasks: desktopicon
 
 [Registry]
-Root: HKA; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Tasks: addtopath; Check: (not IsAdminInstallMode) and NeedsAddPath(ExpandConstant('{app}'))
-Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Tasks: addtopath; Check: IsAdminInstallMode and NeedsAddPath(ExpandConstant('{app}'))
+Root: HKA; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{code:FormatNewPath}"; Tasks: addtopath; Check: (not IsAdminInstallMode) and NeedsAddPath(ExpandConstant('{app}'))
+Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{code:FormatNewPath}"; Tasks: addtopath; Check: IsAdminInstallMode and NeedsAddPath(ExpandConstant('{app}'))
 
 [Code]
 var
@@ -86,6 +86,19 @@ begin
     exit;
   end;
   Result := Pos(';' + Uppercase(Param) + ';', ';' + Uppercase(OrigPath) + ';') = 0;
+end;
+
+function FormatNewPath(Param: string): string;
+var
+  RootKey: Integer;
+  SubKey, OrigPath, AppDir: string;
+begin
+  AppDir := ExpandConstant('{app}');
+  GetEnvKey(RootKey, SubKey);
+  if RegQueryStringValue(RootKey, SubKey, 'Path', OrigPath) and (OrigPath <> '') then
+    Result := OrigPath + ';' + AppDir
+  else
+    Result := AppDir;
 end;
 
 function FindFirstXPlane12Dir(): string;
@@ -200,6 +213,15 @@ begin
       else if not DirExists(Dir) then
       begin
         MsgBox('The selected directory does not exist: ' + Dir, mbError, MB_OK);
+        Result := False;
+      end
+      else if (not FileExists(AddBackslash(Dir) + 'X-Plane.exe')) or
+              (not DirExists(AddBackslash(Dir) + 'Resources\plugins')) then
+      begin
+        MsgBox(
+          'The selected directory does not appear to be a valid X-Plane 12 installation (missing X-Plane.exe or Resources\plugins): ' + Dir + #13#10 + #13#10 +
+          'Please select your top-level X-Plane 12 directory, or check "Skip plugin installation for now".',
+          mbError, MB_OK);
         Result := False;
       end;
     end;

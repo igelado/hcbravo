@@ -9,6 +9,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <string_view>
 
 namespace conf_test {
 
@@ -458,6 +459,44 @@ TEST(conf_test, error_messages_truncate_echoed_yaml)
         "name: Long\naircrafts: [Long]\nmodels: [LONG]\nsystem: " + marker + "\n").has_value());
     EXPECT_NE(xplm_test::log.find("(truncated)"), std::string::npos);
     EXPECT_EQ(xplm_test::log.find(std::string(300, 'z')), std::string::npos);
+}
+
+TEST(conf_test, reads_and_validates_utf8_non_ascii_paths)
+{
+    const auto path_from_utf8 = [](std::string_view text) {
+        return std::filesystem::path(std::u8string_view(
+            reinterpret_cast<const char8_t *>(text.data()), text.size()));
+    };
+    const auto dir = std::filesystem::temp_directory_path() /
+        path_from_utf8("hcbravo-\xC3\xBC-\xE6\x97\xA5\xE6\x9C\xAC");
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+    ASSERT_TRUE(std::filesystem::create_directories(dir, ec));
+    ASSERT_FALSE(ec);
+    const auto path = dir / path_from_utf8("caf\xC3\xA9.yaml");
+    {
+        std::ofstream file(path);
+        ASSERT_TRUE(file.is_open());
+        file << R"(
+name: UTF-8 Test
+aircrafts: [UTF-8 Aircraft]
+models: [UTF8]
+system:
+  volts: sim/test/volts
+)";
+    }
+
+    const auto u8_path = path.u8string();
+    const std::string utf8_path(reinterpret_cast<const char *>(u8_path.data()), u8_path.size());
+    const auto configuration = conf::configuration::read(utf8_path);
+    const auto validation = conf::validate_file(utf8_path);
+    const auto validation_path = conf::validate_file(path);
+    std::filesystem::remove_all(dir, ec);
+
+    ASSERT_TRUE(configuration.has_value());
+    EXPECT_EQ(configuration->name(), "UTF-8 Test");
+    EXPECT_TRUE(validation.has_value());
+    EXPECT_TRUE(validation_path.has_value());
 }
 
 } // namespace conf_test
