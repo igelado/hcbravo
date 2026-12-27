@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: LGPL-2.1-only
+# Grant the active local user access to the HoneyComb Bravo Throttle HID device
+# so the X-Plane plugin can drive its LEDs without root privileges.
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="294b", ATTRS{idProduct}=="1901", TAG+="uaccess"
