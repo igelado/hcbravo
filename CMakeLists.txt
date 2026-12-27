@@ -187,6 +187,7 @@ if(UNIX AND NOT APPLE)
     set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
     set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
     set(CPACK_DEBIAN_FILE_NAME "DEB-DEFAULT")
+    set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA "${PROJECT_SOURCE_DIR}/packaging/linux/postinst")
     # Debian versions use ~ for pre-release suffixes instead of -.
     string(REPLACE "-" "~" CPACK_DEBIAN_PACKAGE_VERSION "${HCBRAVO_VERSION}")
 endif()

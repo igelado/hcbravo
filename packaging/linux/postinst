@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: LGPL-2.1-only
+# Reload udev rules so the HoneyComb Bravo Throttle is accessible immediately after install.
+set -eu
+
+if [ "${1:-}" = "configure" ] && command -v udevadm >/dev/null 2>&1; then
+    udevadm control --reload-rules >/dev/null 2>&1 || true
+    udevadm trigger --subsystem-match=usb --attr-match=idVendor=294b --attr-match=idProduct=1901 >/dev/null 2>&1 || true
+fi
+
+exit 0

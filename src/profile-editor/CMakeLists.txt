@@ -69,4 +69,7 @@ else()
     install(FILES "${PROJECT_SOURCE_DIR}/packaging/linux/hcbravo.png"
         DESTINATION "share/icons/hicolor/512x512/apps"
         COMPONENT app)
+    install(FILES "${PROJECT_SOURCE_DIR}/packaging/linux/60-hcbravo.rules"
+        DESTINATION "lib/udev/rules.d"
+        COMPONENT app)
 endif()

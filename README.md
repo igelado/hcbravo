@@ -35,8 +35,26 @@ Linux. Each installer ships **HCBravo Profile Editor**, the `hcbravo-validate` a
   `/Applications`.
 - **Linux**: Run `HCBravo-<version>-linux-x86_64.AppImage` directly, or install
   `hcbravo_<version>_amd64.deb` with `sudo apt install ./hcbravo_<version>_amd64.deb`.
+  The `.deb` package installs a udev rule (`/usr/lib/udev/rules.d/60-hcbravo.rules`) and
+  reloads udev automatically so the plugin can access the Bravo LEDs without root privileges.
 - **Manual ZIP**: Download `hcbravo-v<version>.zip` and extract `Resources/` and `Output/`
   into your top-level X-Plane 12 directory.
+
+### Linux udev Rule (AppImage / Manual ZIP)
+
+On Linux, the X-Plane plugin opens the HoneyComb Bravo Throttle directly via `hidapi`
+(`294b:1901`) to drive its LEDs. The `.deb` package configures device permissions automatically.
+If you use the AppImage or the manual ZIP instead, install a udev rule once so your user
+account can access the device:
+
+```sh
+echo 'SUBSYSTEMS=="usb", ATTRS{idVendor}=="294b", ATTRS{idProduct}=="1901", TAG+="uaccess"' \
+    | sudo tee /etc/udev/rules.d/60-hcbravo.rules >/dev/null
+sudo udevadm control --reload-rules
+sudo udevadm trigger --subsystem-match=usb --attr-match=idVendor=294b --attr-match=idProduct=1901
+```
+
+If the LEDs still do not respond immediately, unplug and replug the throttle quadrant.
 
 ### Installing or Updating the X-Plane 12 Plugin
 
